@@ -120,3 +120,28 @@ test('"Which one should I use?" links jump to their option, and links read as wo
   expect(texts.filter((t) => /^\s*(https?:\/\/|www\.)/.test(t))).toEqual([]);
   await expect(page.locator('#atlas-free a', { hasText: 'Register for Atlas' })).toBeVisible();
 });
+
+test('Compass Online page follows the FEATURE_COMPASS flag and says it is work in progress', async ({ page, request }) => {
+  const limits = await (await request.get('/api/v1/limits')).json();
+  const on = limits.features?.compass === true;
+  const nav = page.getByRole('navigation', { name: 'Site' });
+  await page.goto('/');
+  if (!on) {
+    await expect(nav.getByRole('link', { name: /Compass/ })).toHaveCount(0);
+    await page.goto('/compass');
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    return;
+  }
+  await nav.getByRole('link', { name: /Compass/ }).click();
+  await expect(page).toHaveURL(/\/compass$/);
+  await expect(page).toHaveTitle(/Compass Online/);
+  await expect(page.getByRole('heading', { name: 'Compass Online' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Work in progress');
+  await expect(page.getByText('licensed under the SSPL v1')).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+});
+
+test('the connection string never appears in the limits response', async ({ request }) => {
+  const body = await (await request.get('/api/v1/limits')).text();
+  expect(body).not.toMatch(/mongodb(\+srv)?:\/\//);
+});

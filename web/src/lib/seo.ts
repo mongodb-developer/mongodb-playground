@@ -5,8 +5,11 @@ function meta(selector: string, attr: string, value: string) {
   document.head.querySelector(selector)?.setAttribute(attr, value);
 }
 
-export function setPage(title: string, description: string, path: string) {
+const ROBOTS = 'index, follow, max-snippet:-1, max-image-preview:large';
+
+export function setPage(title: string, description: string, path: string, noindex = false) {
   document.title = title;
+  meta('meta[name="robots"]', 'content', noindex ? 'noindex, nofollow' : ROBOTS);
   meta('meta[name="description"]', 'content', description);
   meta('meta[property="og:title"]', 'content', title);
   meta('meta[property="og:description"]', 'content', description);
@@ -20,9 +23,14 @@ export function setPage(title: string, description: string, path: string) {
   meta('link[rel="alternate"][type="text/markdown"]', 'href', bare in PAGES_PATHS ? (bare === '' ? '/index.md' : `${bare}.md`) : '/index.md');
 }
 
-const PAGES_PATHS: Record<string, true> = { '': true, '/docs/quickstart': true, '/docs/api': true, '/docs/mcp': true, '/docs/run-it-yourself': true, '/about': true };
+const PAGES_PATHS: Record<string, true> = { '': true, '/docs/quickstart': true, '/docs/api': true, '/docs/mcp': true, '/docs/run-it-yourself': true, '/about': true, '/compass': true };
 
-export const PAGES: Record<string, { title: string; description: string }> = {
+export const PAGES: Record<string, { title: string; description: string; noindex?: boolean }> = {
+  '/compass': {
+    title: 'Compass Online (work in progress) | MongoDB Playground',
+    description: 'Work in progress: MongoDB Compass in the browser, running against the playground sandbox. Not available yet.',
+    noindex: true,
+  },
   '/': {
     title: 'Online MongoDB Playground – Test Queries, Aggregations & Atlas Search',
     description:

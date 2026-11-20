@@ -217,7 +217,7 @@ export interface Limits {
   sampleSupported: boolean;
   maxShareBytes: number;
   shareTtlDays: number;
-  features: { sampleData: boolean };
+  features: { sampleData: boolean; compass?: boolean };
   deployment?: { cluster: string };
   rateLimit?: { basic: { burst: number; perSecond: number }; verified: { burst: number; perSecond: number } };
   turnstile?: { enabled: boolean; siteKey: string | null };
