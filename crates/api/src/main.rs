@@ -34,6 +34,14 @@ use tracing_subscriber::EnvFilter;
 pub(crate) struct Features {
     /// Query Atlas's sample datasets read-only (`FEATURE_SAMPLE_DATA=1`).
     pub sample_data: bool,
+    /// Show the work-in-progress Compass Online page (`FEATURE_COMPASS=1`). Placeholder only: no
+    /// endpoint connects a browser to MongoDB yet.
+    pub compass: bool,
+}
+
+/// Whether an environment value switches a feature on.
+fn flag_on(v: Option<String>) -> bool {
+    v.is_some_and(|v| matches!(v.as_str(), "1" | "true" | "on" | "yes"))
 }
 
 impl AppState {
@@ -189,8 +197,8 @@ async fn main() {
         stats_client,
         public_url: env("PUBLIC_URL").unwrap_or_else(|| format!("http://localhost:{port}")),
         features: Features {
-            sample_data: env("FEATURE_SAMPLE_DATA")
-                .is_some_and(|v| matches!(v.as_str(), "1" | "true" | "on" | "yes")),
+            sample_data: flag_on(env("FEATURE_SAMPLE_DATA")),
+            compass: flag_on(env("FEATURE_COMPASS")),
         },
         guard: guard::Guard {
             limiter: guard::RateLimiter::new(guard::RateConfig::from_env(env)),
@@ -770,7 +778,7 @@ pub(crate) async fn limits_json(state: &AppState) -> Value {
         "searchWallClockMs": l.search_wall_clock_ms,
         "maxConcurrentSearchRuns": l.max_concurrent_search_runs,
         "sampleSupported": sample,
-        "features": { "sampleData": state.features.sample_data },
+        "features": { "sampleData": state.features.sample_data, "compass": state.features.compass },
         "deployment": { "cluster": std::env::var("CLUSTER_TIER").unwrap_or_else(|_| "M10".into()) },
         "sampleMaxResults": l.sample_max_results,
         "maxShareBytes": l.max_share_bytes,
@@ -1025,6 +1033,22 @@ mod cache_tests {
         // other static files: an hour
         for p in ["/favicon.svg", "/robots.txt", "/sitemap.xml"] {
             assert_eq!(static_cache_control(p), "public, max-age=3600", "{p}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod flag_tests {
+    use super::flag_on;
+
+    #[test]
+    fn flags_are_off_unless_explicitly_on() {
+        assert!(!flag_on(None));
+        assert!(!flag_on(Some(String::new())));
+        assert!(!flag_on(Some("0".into())));
+        assert!(!flag_on(Some("off".into())));
+        for v in ["1", "true", "on", "yes"] {
+            assert!(flag_on(Some(v.into())), "{v}");
         }
     }
 }

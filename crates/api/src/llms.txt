@@ -150,6 +150,12 @@ put vectors in your documents.
   createSearchIndex({mappings: {dynamic: true}})                       // Atlas Search
   createSearchIndex("vec", "vectorSearch", {fields: [{type: "vector", path: "e", numDimensions: 3, similarity: "cosine"}]})
 
+## Compass Online (work in progress; a feature flag, OFF unless the deployment enables it)
+
+limits.features.compass says whether the web UI shows a /compass page. It is a placeholder: there is no Compass
+endpoint, no MCP tool and no connection to MongoDB yet, and nothing here changes how /run, /explain or /mcp behave.
+When it ships it will enforce the same limits below, and the MongoDB connection string will never leave the server.
+
 ## Rules
 
 - Blocked anywhere in a request: $where, $function, $accumulator, $out, $merge, admin stages ($currentOp,

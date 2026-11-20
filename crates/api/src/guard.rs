@@ -501,7 +501,10 @@ mod tests {
             stats_db: "t".into(),
             stats_client: client,
             public_url: "https://t".into(),
-            features: crate::Features { sample_data: false },
+            features: crate::Features {
+                sample_data: false,
+                compass: false,
+            },
             guard: Guard {
                 limiter: RateLimiter::new(cfg()),
                 verify_limiter: RateLimiter::new(RateConfig {

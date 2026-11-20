@@ -893,9 +893,13 @@
             "properties": {
               "sampleData": {
                 "type": "boolean"
+              },
+              "compass": {
+                "type": "boolean",
+                "description": "Compass Online page is shown (FEATURE_COMPASS). Work in progress: placeholder only, there is no Compass endpoint yet."
               }
             },
-            "description": "Feature flags. sampleData is off by default (FEATURE_SAMPLE_DATA)."
+            "description": "Feature flags. sampleData (FEATURE_SAMPLE_DATA) and compass (FEATURE_COMPASS) are off by default."
           },
           "rateLimit": {
             "type": "object",

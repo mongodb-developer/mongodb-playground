@@ -291,7 +291,10 @@ mod tests {
             stats_db: "test".into(),
             stats_client,
             public_url: "https://playground.test".into(),
-            features: crate::Features { sample_data: true },
+            features: crate::Features {
+                sample_data: true,
+                compass: false,
+            },
             guard: crate::guard::Guard {
                 limiter: crate::guard::RateLimiter::new(crate::guard::RateConfig::from_env(|_| {
                     None
