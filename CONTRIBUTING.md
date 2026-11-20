@@ -29,6 +29,8 @@ scripts/e2e.sh
 - If you change an API, update `crates/api/src/openapi.json`, `crates/api/src/llms.txt` and the MCP tools together.
 - Keep pull requests focused, and say what you verified and what you did not.
 - Do not include credentials, connection strings or Terraform state.
+- This project is Apache-2.0. MongoDB Compass code (SSPL-1.0) belongs only in `web/compass-island/`; never copy it into other
+  files. Run `scripts/check-compass-isolation.sh` if you touch that area.
 
 ## Reporting problems
 

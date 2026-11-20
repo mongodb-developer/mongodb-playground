@@ -1,0 +1,9 @@
+{
+  "name": "playground-compass-island",
+  "private": true,
+  "description": "The only place MongoDB Compass (SSPL-1.0) code may live in this repository. Loaded lazily by the /compass page.",
+  "license": "SSPL-1.0",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "index.ts"
+}

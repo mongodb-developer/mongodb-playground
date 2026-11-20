@@ -212,6 +212,13 @@ Security notes for contributors:
 - Atlas is reachable only through the private endpoint; the load balancer accepts only Cloudflare traffic (requests without our secret
   `X-Origin-Key` header get `403`; the Cloudflare IP-range stage is still to come, see [docs/todo.md](docs/todo.md)); the app rejects `$where`, `$function`, `$out`, `$merge` and cross-database references.
 
+## Licensing
+
+MongoDB Playground is Apache-2.0 (`LICENSE`). The work-in-progress **Compass Online** page (behind `FEATURE_COMPASS`, off by
+default) will embed MongoDB Compass, which is © MongoDB, Inc. and licensed under the SSPL v1. All Compass code lives only in
+`web/compass-island/`, with its own `LICENSE` and `NOTICE`, and is loaded as a separate lazy chunk. No Compass code is included
+yet. See `THIRD_PARTY_LICENSES.md` and `docs/adr/0001-compass-licensing.md`.
+
 ## Not verified yet
 
 - The Cloud Armor IP-range stage (stage 2) in enforcing mode, and the Turnstile flow beyond the live site.
