@@ -1,12 +1,25 @@
 # compass-island
 
-> **Work in progress.** Behind the `FEATURE_COMPASS` flag. The Compass interface is not here yet.
+> **Work in progress.** Behind the `FEATURE_COMPASS` flag. The Compass interface is built from upstream on demand, never committed.
 
 This directory and `crates/compass` (the server half) hold **all** the code for Compass Online, and it is **SSPL-1.0**. Everything
 else in the repository is Apache-2.0.
 
-What is here: `CompassPage.svelte` (the page), `proxy.ts` and `wire.ts` (a small client of the proxy's WebSocket, to check the
-path end to end), and `index.ts` (the `mount()` entry point).
+What is here: `CompassPage.svelte` (the page), `compass.ts` (loads the Compass bundle into it and saves the one sandbox
+connection), `proxy.ts` and `wire.ts` (a small client of the proxy's WebSocket, to check the path end to end), `index.ts` (the
+`mount()` entry point), and `build-compass-web.sh` with `compass-web.patch` (builds MongoDB Compass's `compass-web` at the commit
+pinned in `NOTICE`).
+
+Build the bundle (Node >= 24.22, git, network; a few minutes the first time) into the git-ignored `web/public/compass-web/`, then
+build the web app so it lands in `web/dist`:
+
+```bash
+web/compass-island/build-compass-web.sh web/public/compass-web "$TMPDIR/compass-work" && (cd web && npm run build)
+```
+
+Without the bundle the page says the Compass interface is not built into the deployment and still checks the proxy. The Docker
+image only includes it when built with `--build-arg BUILD_COMPASS=1` (Cloud Build: substitution `_BUILD_COMPASS`, default `0`).
+The patch makes Compass use this server's WebSocket, one fixed connection, and no AI or Atlas features.
 
 Rules:
 

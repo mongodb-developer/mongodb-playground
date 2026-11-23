@@ -37,8 +37,14 @@ explicit permission. If section 13 applies to the whole stack, the options are t
 (relicense everything; a single author makes that possible), or to drop Compass and build a Compass-like Svelte UI on the existing
 API.
 
-## Not done yet
+## Embedding Compass
 
-The Compass interface itself (`@mongodb-js/compass-web`) is not embedded. It is hard-wired to Atlas Cloud (an `orgId`/`projectId`
-and Atlas's own multiplexed WebSocket), so embedding needs a spike to replace its connection storage and transport with this
-proxy's WebSocket, modelled on `compass-web/sandbox`. Until then the page shows a connection check of the proxy.
+`@mongodb-js/compass-web` is built from upstream, not vendored: `web/compass-island/build-compass-web.sh` fetches the commit pinned
+in `NOTICE`, applies `compass-web.patch` and builds the bundle. Compass tunnels its driver connections over one WebSocket in a
+simple framing (`packages/compass-web/src/multiplex-link.ts`), which `crates/compass` speaks, so the proxy needed no change to Compass's
+transport. The patch changes the WebSocket address to this server's, fixes one saved connection, turns off AI and Atlas features
+and drops the one utility worker (the AI assistant), so the Content Security Policy stays as it is. The bundle is git-ignored and
+only built into an image with `--build-arg BUILD_COMPASS=1`, so a default build ships no Compass code.
+
+Still open: the legal gate above, and refinements (Compass's schema, performance and shell tabs are not supported by the proxy and may
+show errors; the page does not auto-connect).

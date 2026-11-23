@@ -14,7 +14,8 @@ MongoDB Compass is Copyright (c) MongoDB, Inc., SSPL-1.0.
 
 Status
 ------
-No Compass code has been copied or vendored here yet. The island holds the page and a small wire-protocol check of the
-proxy. When Compass is added it must be as a dependency or a clearly attributed patch of this directory, never copied into
-files outside web/compass-island/ and crates/compass/. Record the upstream commit above each time it changes, and keep
-THIRD_PARTY_LICENSES.md in the repository root in sync.
+No Compass code is committed. build-compass-web.sh fetches Compass at the commit above and builds it with compass-web.patch
+(the only change to Compass: a same-origin WebSocket address, one fixed connection, no AI or Atlas features, no utility
+workers). The built bundle is git-ignored (web/public/compass-web/) and only enters an image built with BUILD_COMPASS=1.
+Compass code must never be copied into files outside web/compass-island/ and crates/compass/. Record the upstream commit above
+each time it changes (the script reads it from here), and keep THIRD_PARTY_LICENSES.md in the repository root in sync.

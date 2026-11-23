@@ -47,3 +47,6 @@ infra/.terraform.lock.hcl.bak
 .DS_Store
 __pycache__/
 *.pyc
+
+# Compass Online bundle, built by web/compass-island/build-compass-web.sh (SSPL-1.0, not committed)
+web/public/compass-web/

@@ -154,3 +154,18 @@ test('the connection string never appears in the limits response', async ({ requ
   const body = await (await request.get('/api/v1/limits')).text();
   expect(body).not.toMatch(/mongodb(\+srv)?:\/\//);
 });
+
+test('the Compass interface loads and connects through the proxy (when the bundle is built in)', async ({ page, request }) => {
+  const limits = await (await request.get('/api/v1/limits')).json();
+  test.skip(limits.features?.compass !== true, 'FEATURE_COMPASS is off');
+  const head = await request.head('/compass-web/compass-web.mjs');
+  test.skip(!(head.headers()['content-type'] ?? '').includes('javascript'), 'the Compass bundle is not built into this server');
+  await page.goto('/compass');
+  const ui = page.getByTestId('compass-ui');
+  await expect(ui.getByText('Playground sandbox')).toBeVisible({ timeout: 30000 });
+  // only the one saved connection exists, and none can be added
+  await expect(ui.getByText('Add new connection')).toHaveCount(0);
+  await ui.getByText('Playground sandbox').first().click();
+  // connected: the proxy lists its one database
+  await expect(ui.getByText('playground', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+});

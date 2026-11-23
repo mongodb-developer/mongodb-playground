@@ -659,6 +659,18 @@ fn cached(cache_control: &'static str, body: impl IntoResponse) -> Response {
 fn static_cache_control(path: &str) -> &'static str {
     if path.starts_with("/assets/") {
         "public, max-age=31536000, immutable"
+    } else if let Some(file) = path.strip_prefix("/compass-web/") {
+        // Compass's build content-hashes its chunks (`name.<20 hex>.mjs`); the entry point (`compass-web.mjs`) and the
+        // React files keep their names, so they must be revalidated or a deploy could pair a stale entry with new chunks.
+        let hashed = file
+            .rsplit('.')
+            .nth(1)
+            .is_some_and(|h| h.len() == 20 && h.chars().all(|c| c.is_ascii_hexdigit()));
+        if hashed {
+            "public, max-age=31536000, immutable"
+        } else {
+            "no-cache"
+        }
     } else if path.ends_with(".html") || !path.rsplit('/').next().unwrap_or("").contains('.') {
         "no-cache"
     } else {
@@ -695,7 +707,7 @@ async fn security_headers(req: axum::extract::Request, next: axum::middleware::N
 
 const CSP: &str = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; \
-frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; \
+worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; \
 form-action 'self'; object-src 'none'";
 
 /// Paths the web app renders as pages (keep in step with `routes` in web/src/lib/ui.svelte.ts): the home page, the
@@ -1032,6 +1044,9 @@ mod cache_tests {
         assert!(CSP.contains("script-src 'self' https://challenges.cloudflare.com"));
         assert!(CSP.contains("frame-ancestors 'none'") && CSP.contains("object-src 'none'"));
         assert!(!CSP.contains("unsafe-eval") && !CSP.contains("script-src 'unsafe-inline'"));
+        // Compass Online (behind a flag) runs MongoDB's query parser in a worker started from a blob: URL; workers are
+        // the only thing this loosens, and scripts still must come from this origin
+        assert!(CSP.contains("worker-src 'self' blob:"));
     }
 
     #[test]
@@ -1048,6 +1063,22 @@ mod cache_tests {
             "/about",
             "/docs/api",
             "/p/e80745bb-7601-4b5f-b5c1-275dc4de07be",
+        ] {
+            assert_eq!(static_cache_control(p), "no-cache", "{p}");
+        }
+        // the Compass bundle: hashed chunks never change, the entry and React are revalidated
+        assert_eq!(
+            static_cache_control("/compass-web/152.301652cfa19f2d29ee98.mjs"),
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(
+            static_cache_control("/compass-web/index-0b9a48a6.cf4addc9dbd4103d22ee.mjs"),
+            "public, max-age=31536000, immutable"
+        );
+        for p in [
+            "/compass-web/compass-web.mjs",
+            "/compass-web/react.production.min.js",
+            "/compass-web/NOTICE",
         ] {
             assert_eq!(static_cache_control(p), "no-cache", "{p}");
         }

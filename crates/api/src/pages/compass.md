@@ -1,14 +1,14 @@
 ---
 title: Compass Online (work in progress) | MongoDB Playground
-description: Work in progress: MongoDB Compass in the browser, running against the playground sandbox. Not available yet.
+description: Work in progress: MongoDB Compass in the browser, running against the playground sandbox.
 ---
 
 # Compass Online
 
-**Work in progress.** The Compass interface itself is not here yet; the page only checks the connection to the sandbox
-proxy (`GET /api/v1/compass/ws`, a WebSocket that tunnels MongoDB wire-protocol connections). What it will do may change. It is shown
-only when the deployment turns the feature on (`limits.features.compass`). Agents: there is no MCP tool for it; use
-`run_query` and the REST API.
+**Work in progress.** MongoDB Compass, running in the page against a throwaway sandbox database, through a filtering proxy
+(`GET /api/v1/compass/ws`, a WebSocket that tunnels MongoDB wire-protocol connections). The interface is only present when
+the deployment was built with it; what it does may change. It is shown only when the deployment turns the feature on
+(`limits.features.compass`). Agents: there is no MCP tool for it; use `run_query` and the REST API.
 
 MongoDB Compass, the GUI for MongoDB, in your browser, running against the same throwaway sandbox as the playground.
 

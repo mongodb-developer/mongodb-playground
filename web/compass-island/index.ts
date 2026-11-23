@@ -17,11 +17,12 @@ export interface IslandLimits {
 
 export interface IslandOptions {
   limits?: IslandLimits | null;
+  darkMode?: boolean;
 }
 
 /** Mount the island into `el`. Returns a function that unmounts it. */
 export function mount(el: HTMLElement, opts: IslandOptions = {}): () => void {
-  const app = svelteMount(CompassPage, { target: el, props: { limits: opts.limits ?? null } });
+  const app = svelteMount(CompassPage, { target: el, props: { limits: opts.limits ?? null, darkMode: opts.darkMode ?? false } });
   return () => {
     void unmount(app);
   };

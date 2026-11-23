@@ -10,7 +10,9 @@ MongoDB Playground is licensed under Apache-2.0 (see `LICENSE`), except the Comp
   See `docs/adr/0001-compass-licensing.md`.
 - Upstream: MongoDB Compass, <https://github.com/mongodb-js/compass>, package `packages/compass-web`, commit
   `f39797b8a7173585cb637e9bdea9c1bce0ee1299`. Copyright (c) MongoDB, Inc.
-- Status: **no Compass code is included yet.** The directories hold the proxy, the page and a wire-protocol check. They depend on
+- Status: no Compass code is committed. `web/compass-island/build-compass-web.sh` builds the `compass-web` bundle from upstream at the
+  pinned commit with `web/compass-island/compass-web.patch`; the bundle (git-ignored) is only in an image built with `BUILD_COMPASS=1`.
+  The directories hold the proxy, the page, the loader and that script. They depend on
   the Apache-2.0 crates and packages of this repository, never the other way round (`crates/api` mounts the route; `web/src/pages/Compass.svelte`
   loads the page).
 
