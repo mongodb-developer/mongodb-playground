@@ -56,7 +56,9 @@ scripts/loadtest-with-atlas-local.sh    # load test, abuse test, leftover-databa
 7. **Links back to mongodb.com carry the UTM parameters** (`utm_campaign=devrel&utm_source=third-party-content&utm_medium=cta&utm_content=mongodb-playground&utm_term=diana.esteves`), for every variant of the domain (www, cloud, docs, dochub). Never hand-write them: use `with_utm` (Rust, `crates/core/src/lib.rs`), `withUtm`/`mongodbUrl`/`registerUrl` (web, `web/src/lib/utm.ts`, `site.svelte.ts`), and keep the one set in `UTM` in `lib.rs`. Static docs carry the literal query string.
 8. **No secrets in plans, state or commits.** Database passwords are ephemeral and write-only in Terraform (never in state or a plan). Never write a plan file inside the repo: use `scripts/tf.sh plan` / `apply`. Run `scripts/install-hooks.sh` so the pre-commit hook blocks plan/state files and credentials.
 9. **Every page has a Markdown twin.** A new or changed page in `web/` needs the matching text in `crates/api/src/pages/*.md` (or the generator in `crates/api/src/pages.rs`), so agents get the same content as `Accept: text/markdown` or `<page>.md`.
-10. **Compass is SSPL, the rest is Apache-2.0.** MongoDB Compass code may live only in `web/compass-island/` (own
-   `LICENSE` and `NOTICE`, lazy-loaded). Never copy it elsewhere; `scripts/check-compass-isolation.sh` enforces this. The
-   Compass Online page is behind `FEATURE_COMPASS` (off by default) and is a placeholder until the legal gate in
-   `docs/adr/0001-compass-licensing.md` is cleared.
+10. **Compass Online is SSPL-1.0, the rest is Apache-2.0.** All code for that feature lives in `crates/compass` and
+   `web/compass-island` (each with its own `LICENSE`, `NOTICE` and an `SPDX-License-Identifier: SSPL-1.0` header on every
+   source file). Only `crates/api` may depend on `playground-compass`, and `web/src/pages/Compass.svelte` is the one file that
+   imports the island. Never copy SSPL code elsewhere; `scripts/check-compass-isolation.sh` enforces this in Cloud Build and
+   the pre-commit hook. The feature is behind `FEATURE_COMPASS` (off by default) and `docs/adr/0001-compass-licensing.md`
+   says what must happen before it is enabled in production.

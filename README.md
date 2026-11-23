@@ -140,7 +140,7 @@ single-operation form (`mode`/`collection`/`query`) still works; see `/llms.txt`
   browsers that pass Cloudflare Turnstile, and Cloudflare rate limits and Cloud Armor in front.
 - **Config (env):** `MONGODB_URI`, `MONGODB_SAMPLE_URI`, `MONGODB_SHARES_URI`, `STATS_MONGODB_URI`, `SHARES_DB`,
   `STATS_DB`, `STATS_SALT`, `STATS_DISABLED`, `PUBLIC_URL` (builds the links in the Markdown pages and `llms.txt`),
-  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `WEB_DIR`, `APP_ENV`,
+  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `FEATURE_COMPASS` (work-in-progress Compass Online, off by default; the Terraform variable is `feature_compass`), `MONGODB_COMPASS_URI` (optional database user of its own for it), `WEB_DIR`, `APP_ENV`,
   `INTERNAL_TOKEN` (enables `POST /internal/jobs/sweep`, `/internal/jobs/rollup` and `DELETE /internal/shares/<id>`), `SHARES_MAX_TOTAL`, `SHARES_PER_CLIENT_PER_DAY`, `MONGODB_ADMIN_URI` (only for `api seed-examples`), `PORT`, `LOG_JSON`,
   `RATE_BASIC_BURST`, `RATE_BASIC_PER_SEC`, `RATE_VERIFIED_BURST`, `RATE_VERIFIED_PER_SEC`, `TURNSTILE_SITE_KEY`,
   `TURNSTILE_SECRET`, `SESSION_SECRET`.
@@ -214,10 +214,12 @@ Security notes for contributors:
 
 ## Licensing
 
-MongoDB Playground is Apache-2.0 (`LICENSE`). The work-in-progress **Compass Online** page (behind `FEATURE_COMPASS`, off by
-default) will embed MongoDB Compass, which is © MongoDB, Inc. and licensed under the SSPL v1. All Compass code lives only in
-`web/compass-island/`, with its own `LICENSE` and `NOTICE`, and is loaded as a separate lazy chunk. No Compass code is included
-yet. See `THIRD_PARTY_LICENSES.md` and `docs/adr/0001-compass-licensing.md`.
+MongoDB Playground is Apache-2.0 (`LICENSE`), **except the work-in-progress Compass Online feature, which is SSPL-1.0**
+(behind `FEATURE_COMPASS`, off by default). All of that feature's code lives in two directories, each with its own
+`LICENSE` and `NOTICE`: `crates/compass` (the filtering WebSocket proxy) and `web/compass-island` (the page, loaded as a
+separate lazy chunk). `scripts/check-compass-isolation.sh` keeps SSPL code inside them and Apache code out of them; Cloud Build
+and the pre-commit hook run it. Compass itself is © MongoDB, Inc. and not included yet. See `THIRD_PARTY_LICENSES.md` and
+`docs/adr/0001-compass-licensing.md`.
 
 ## Not verified yet
 

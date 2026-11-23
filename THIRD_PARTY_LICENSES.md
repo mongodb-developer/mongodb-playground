@@ -1,13 +1,18 @@
 # Third-party licences
 
-MongoDB Playground is licensed under Apache-2.0 (see `LICENSE`), except where noted below.
+MongoDB Playground is licensed under Apache-2.0 (see `LICENSE`), except the Compass Online feature below.
 
-## MongoDB Compass (SSPL-1.0)
+## Compass Online (SSPL-1.0)
 
-- Location: `web/compass-island/` only. Licence text: `web/compass-island/LICENSE`. Attribution: `web/compass-island/NOTICE`.
-- Upstream: <https://github.com/mongodb-js/compass>, package `packages/compass-web`, commit `f39797b8a7173585cb637e9bdea9c1bce0ee1299`.
-- Copyright (c) MongoDB, Inc. Licensed under the Server Side Public License, version 1.
-- Status: **no Compass code is included yet**; the directory holds a stub, the licence and the notice.
+- Location: `crates/compass` (server: filtering WebSocket proxy) and `web/compass-island` (browser page) only. Each has its
+  own `LICENSE` (SSPL v1) and `NOTICE`, and every source file there starts with `SPDX-License-Identifier: SSPL-1.0`.
+- Why: it is built to embed MongoDB Compass, which is licensed under the SSPL, and the SSPL covers the service that offers it.
+  See `docs/adr/0001-compass-licensing.md`.
+- Upstream: MongoDB Compass, <https://github.com/mongodb-js/compass>, package `packages/compass-web`, commit
+  `f39797b8a7173585cb637e9bdea9c1bce0ee1299`. Copyright (c) MongoDB, Inc.
+- Status: **no Compass code is included yet.** The directories hold the proxy, the page and a wire-protocol check. They depend on
+  the Apache-2.0 crates and packages of this repository, never the other way round (`crates/api` mounts the route; `web/src/pages/Compass.svelte`
+  loads the page).
 
 ## Dependencies
 

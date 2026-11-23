@@ -2,7 +2,8 @@ MongoDB Compass Online island
 =============================
 
 Everything in this directory is licensed under the Server Side Public License, version 1 (SSPL-1.0); see LICENSE.
-The rest of MongoDB Playground is licensed under Apache-2.0; see ../../LICENSE.
+The rest of MongoDB Playground is licensed under Apache-2.0; see ../../LICENSE. The same applies to the server half,
+../../crates/compass. Every source file here starts with an SPDX-License-Identifier: SSPL-1.0 header.
 
 Upstream
 --------
@@ -13,6 +14,7 @@ MongoDB Compass is Copyright (c) MongoDB, Inc., SSPL-1.0.
 
 Status
 ------
-No Compass code has been copied or vendored here yet. index.ts is a stub. When Compass is added it must be as a
-dependency or a clearly attributed patch of this directory, never copied into files outside web/compass-island/.
-Record the upstream commit above each time it changes, and keep THIRD_PARTY_LICENSES.md in the repository root in sync.
+No Compass code has been copied or vendored here yet. The island holds the page and a small wire-protocol check of the
+proxy. When Compass is added it must be as a dependency or a clearly attributed patch of this directory, never copied into
+files outside web/compass-island/ and crates/compass/. Record the upstream commit above each time it changes, and keep
+THIRD_PARTY_LICENSES.md in the repository root in sync.
