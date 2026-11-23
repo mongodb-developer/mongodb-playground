@@ -225,6 +225,21 @@ async fn main() {
         }
     });
 
+    // Compass Online (work in progress): the filtering WebSocket proxy exists only while FEATURE_COMPASS is on. It uses
+    // its own database user when MONGODB_COMPASS_URI is set; the URI is never sent to a client.
+    let compass = if state.features.compass {
+        let client = match env("MONGODB_COMPASS_URI") {
+            Some(u) => make_client(&u).await.expect("invalid MONGODB_COMPASS_URI"),
+            None => state.runner.client().clone(),
+        };
+        Some(playground_compass::Compass::new(
+            client,
+            state.runner.limits().clone(),
+        ))
+    } else {
+        None
+    };
+
     // Everything the API offers lives under /api/v1. Breaking changes get /api/v2 alongside.
     let v1 = Router::new()
         .route("/run", post(run))
@@ -250,6 +265,11 @@ async fn main() {
                 "no such endpoint; see /api/v1/openapi.json".into(),
             ))
         });
+
+    let v1 = match compass {
+        Some(c) => v1.merge(playground_compass::router::<Shared>(c)),
+        None => v1,
+    };
 
     let app = Router::new()
         .route("/healthz", get(|| async { "ok" }))

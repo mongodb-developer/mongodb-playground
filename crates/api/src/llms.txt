@@ -152,9 +152,13 @@ put vectors in your documents.
 
 ## Compass Online (work in progress; a feature flag, OFF unless the deployment enables it)
 
-limits.features.compass says whether the web UI shows a /compass page. It is a placeholder: there is no Compass
-endpoint, no MCP tool and no connection to MongoDB yet, and nothing here changes how /run, /explain or /mcp behave.
-When it ships it will enforce the same limits below, and the MongoDB connection string will never leave the server.
+limits.features.compass says whether the web UI shows a /compass page and whether GET /api/v1/compass/ws exists (404
+when off). The endpoint is a WebSocket that carries the MongoDB wire protocol (one wire message per binary frame) for the
+Compass web UI: a filtering proxy that answers the handshake itself, allows only CRUD, aggregation, indexes and explain on
+one throwaway database called `playground`, applies the same limits and blocked operators as /run, clamps maxTimeMS, and
+drops the database when the session ends (8 minutes at most). The MongoDB connection string never leaves the server.
+There is no MCP tool for it: agents should keep using run_query, explain_query and the REST endpoints, which do the same
+work without a wire protocol.
 
 ## Rules
 

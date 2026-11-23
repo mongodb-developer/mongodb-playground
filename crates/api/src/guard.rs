@@ -256,6 +256,10 @@ pub fn client_key(headers: &HeaderMap) -> String {
 
 /// What a request costs. Only POSTs that do work are limited; reads and discovery are free.
 pub fn cost(method: &Method, path: &str) -> f64 {
+    // Opening a Compass Online session (the WebSocket upgrade is a GET) costs like a run.
+    if method == Method::GET && path == playground_compass::WS_PATH {
+        return 1.0;
+    }
     if method != Method::POST {
         return 0.0;
     }
@@ -461,6 +465,7 @@ mod tests {
         assert_eq!(cost(&Method::GET, "/api/v1/examples"), 0.0);
         assert_eq!(cost(&Method::POST, "/api/v1/run"), 1.0);
         assert_eq!(cost(&Method::POST, "/mcp"), 1.0);
+        assert_eq!(cost(&Method::GET, "/api/v1/compass/ws"), 1.0);
         assert_eq!(cost(&Method::POST, "/api/v1/validate"), 0.5);
         assert_eq!(
             cost(&Method::POST, "/api/v1/verify"),
