@@ -1,16 +1,28 @@
 // SPDX-License-Identifier: SSPL-1.0
 //
-// Compass Online island. WORK IN PROGRESS: this is a stub that renders nothing.
-//
-// The rest of the app (Apache-2.0) talks to this directory only through `mount()` below, and loads it with a dynamic
-// import so it is a separate lazy chunk. See README.md and NOTICE in this directory before adding anything here.
+// Compass Online island. WORK IN PROGRESS: the page shows the sandbox proxy check; the Compass interface itself is not
+// here yet. The rest of the app (Apache-2.0) talks to this directory only through `mount()` below, and loads it with a
+// dynamic import so it is a separate lazy chunk. See README.md and NOTICE in this directory before adding anything here.
+
+import { mount as svelteMount, unmount } from 'svelte';
+import CompassPage from './CompassPage.svelte';
+
+/** The limits the page lists (a subset of `GET /api/v1/limits`). */
+export interface IslandLimits {
+  maxCollections: number;
+  maxDocsPerCollection: number;
+  maxTimeMs: number;
+  maxIndexesPerCollection: number;
+}
 
 export interface IslandOptions {
-  /** Dark theme, to match the host page. */
-  darkMode?: boolean;
+  limits?: IslandLimits | null;
 }
 
 /** Mount the island into `el`. Returns a function that unmounts it. */
-export function mount(_el: HTMLElement, _opts: IslandOptions = {}): () => void {
-  return () => {};
+export function mount(el: HTMLElement, opts: IslandOptions = {}): () => void {
+  const app = svelteMount(CompassPage, { target: el, props: { limits: opts.limits ?? null } });
+  return () => {
+    void unmount(app);
+  };
 }

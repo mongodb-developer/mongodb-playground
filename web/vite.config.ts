@@ -14,7 +14,7 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts', 'compass-island/**/*.test.ts'] },
   server: {
     port: 5173,
     proxy: { '/api': 'http://localhost:8080' },

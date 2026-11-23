@@ -130,6 +130,8 @@ test('Compass Online page follows the FEATURE_COMPASS flag and says it is work i
     await expect(nav.getByRole('link', { name: /Compass/ })).toHaveCount(0);
     await page.goto('/compass');
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    // the proxy endpoint does not exist either
+    expect((await request.get('/api/v1/compass/ws')).status()).toBe(404);
     return;
   }
   await nav.getByRole('link', { name: /Compass/ }).click();
@@ -138,6 +140,13 @@ test('Compass Online page follows the FEATURE_COMPASS flag and says it is work i
   await expect(page.getByRole('heading', { name: 'Compass Online' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Work in progress');
   await expect(page.getByText('licensed under the SSPL v1')).toBeVisible();
+  // the page really talks to the proxy: handshake, ping, a collection listing, and a refused command
+  const proxy = page.getByTestId('compass-proxy');
+  await expect(proxy).toContainText('Connected', { timeout: 15000 });
+  await expect(proxy).toContainText('sandbox database has 0 collections');
+  await expect(proxy).toContainText('dropDatabase');
+  // without an upgrade request the endpoint is there but is not a plain page
+  expect([400, 426]).toContain((await request.get('/api/v1/compass/ws')).status());
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 });
 
