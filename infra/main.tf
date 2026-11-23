@@ -115,6 +115,7 @@ module "runtime" {
   max_instances       = var.max_instances
   min_instances       = var.min_instances
   feature_sample_data = var.feature_sample_data
+  feature_compass     = var.feature_compass
   domain              = var.domain
   internal_token      = random_password.internal_token.result
   # Empty when Turnstile is off.

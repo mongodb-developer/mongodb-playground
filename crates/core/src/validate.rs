@@ -449,7 +449,7 @@ fn check_payload_size(req: &RunRequest, limits: &Limits) -> Result<()> {
 }
 
 /// Collection names: ASCII letters, digits, `_`; must start with a letter; at most 64 chars.
-pub(crate) fn check_collection_name(name: &str) -> Result<()> {
+pub fn check_collection_name(name: &str) -> Result<()> {
     let mut chars = name.chars();
     let ok = name.len() <= 64
         && chars.next().is_some_and(|c| c.is_ascii_alphabetic())
@@ -755,6 +755,12 @@ pub(crate) fn walk(b: &Bson, depth: usize, limits: &Limits) -> Result<()> {
         _ => {}
     }
     Ok(())
+}
+
+/// The same walk the runner applies to every query, for callers that receive raw BSON (the Compass proxy):
+/// rejects forbidden operators, cross-database references, regex abuse and nesting beyond the limit.
+pub fn check_bson(b: &Bson, limits: &Limits) -> Result<()> {
+    walk(b, 0, limits)
 }
 
 /// Pattern length cap and the flags MongoDB accepts. Backtracking time is bounded by `maxTimeMS`.

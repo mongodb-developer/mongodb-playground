@@ -8,6 +8,10 @@ variable "concurrency" { type = number }
 variable "max_instances" { type = number }
 variable "min_instances" { type = number }
 variable "feature_sample_data" { type = bool }
+variable "feature_compass" {
+  type    = bool
+  default = false
+}
 variable "domain" { type = string }
 variable "internal_token" {
   type      = string
@@ -105,6 +109,13 @@ resource "google_cloud_run_v2_service" "api" {
         for_each = var.feature_sample_data ? ["1"] : []
         content {
           name  = "FEATURE_SAMPLE_DATA"
+          value = env.value
+        }
+      }
+      dynamic "env" {
+        for_each = var.feature_compass ? ["1"] : []
+        content {
+          name  = "FEATURE_COMPASS"
           value = env.value
         }
       }

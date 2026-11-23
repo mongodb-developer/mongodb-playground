@@ -82,6 +82,12 @@ variable "feature_sample_data" {
   default     = true
 }
 
+variable "feature_compass" {
+  type        = bool
+  description = "Turns on FEATURE_COMPASS: the work-in-progress Compass Online page and its WebSocket endpoint (SSPL-licensed code, see docs/adr/0001-compass-licensing.md). Keep false in production until the licensing gate in that ADR is cleared."
+  default     = false
+}
+
 variable "min_instances" {
   type        = number
   description = "Cloud Run instances kept warm. 1 avoids a cold start (a container start plus a MongoDB connection) for the first visitor after idle; it costs a few dollars a month. 0 scales to zero."
