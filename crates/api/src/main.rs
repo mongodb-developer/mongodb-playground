@@ -291,6 +291,7 @@ async fn main() {
         state.runner.limits(),
         &std::env::var("CLUSTER_TIER").unwrap_or_else(|_| "M10".into()),
         env("CONTENT_SIGNAL"),
+        state.features.compass,
     );
     let app = app
         .layer(axum::middleware::from_fn_with_state(
