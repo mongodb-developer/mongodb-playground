@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: SSPL-1.0
 //
-// Talks to the Compass Online proxy over a WebSocket, using the wire protocol, to prove the path works end to end:
-// handshake, ping, and a collection listing on the session's own database. The connection string is never involved:
-// the browser only ever sees the proxy's answers.
+// Talks to the Compass Online proxy over a WebSocket, in the tunnel framing and wire protocol the Compass web client
+// uses, to prove the path works end to end: handshake, ping, and a collection listing on the session's own database.
+// The connection string is never involved: the browser only ever sees the proxy's answers.
 
-import { decodeReply, encodeMsg, type Bsonish } from './wire';
+import { decodeFrame, decodeReply, encodeFrame, encodeMsg, type Bsonish } from './wire';
 
 export interface ProxyStatus {
   wireVersion: number;
@@ -23,20 +23,21 @@ function exchange(url: string, commands: Record<string, string | number>[], time
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
-    const replies = new Map<number, Doc>();
+    const replies = new Map<number, Doc>(); // by stream port (one stream per command)
     const timer = setTimeout(() => {
       ws.close();
       reject(new Error('no answer from the proxy'));
     }, timeoutMs);
-    ws.onopen = () => commands.forEach((c, i) => ws.send(encodeMsg(i + 1, c)));
+    ws.onopen = () => commands.forEach((c, i) => ws.send(encodeFrame(i + 1, encodeMsg(i + 1, c))));
     ws.onerror = () => {
       clearTimeout(timer);
       reject(new Error('could not open the proxy connection'));
     };
     ws.onmessage = (e) => {
       try {
-        const { responseTo, doc } = decodeReply(e.data as ArrayBuffer);
-        replies.set(responseTo, doc);
+        const { port, error, payload } = decodeFrame(e.data as ArrayBuffer);
+        if (error) throw new Error(error);
+        replies.set(port, decodeReply(payload).doc);
         if (replies.size === commands.length) {
           clearTimeout(timer);
           ws.close();

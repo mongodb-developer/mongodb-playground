@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: SSPL-1.0
 //! Compass Online, server half. WORK IN PROGRESS, behind the `FEATURE_COMPASS` flag.
 //!
-//! `GET /api/v1/compass/ws` upgrades to a WebSocket that carries the MongoDB wire protocol (one wire message per binary
-//! frame). The browser never talks to MongoDB: each command is decoded, cleared by the same rules as the playground
+//! `GET /api/v1/compass/ws` upgrades to a WebSocket that tunnels MongoDB wire-protocol connections, in the framing the
+//! Compass web client uses (see `mux.rs`). The browser never talks to MongoDB: each command is decoded, cleared by the same rules as the playground
 //! (see `filter.rs`), run by this process against a throwaway per-session database, and the reply is sent back.
 //! The connection string stays on the server. See `docs/adr/0001-compass-licensing.md` for the licensing of this crate.
 
 mod filter;
+mod mux;
 mod session;
 mod wire;
 
@@ -26,7 +27,6 @@ use mongodb::Client;
 use playground_core::Limits;
 use tokio::sync::Semaphore;
 
-use filter::Rejection;
 pub use filter::{Filter, VISIBLE_DB};
 pub use session::{new_db_name, Session};
 pub use wire::{decode, encode_msg, encode_reply, Request};
@@ -82,16 +82,17 @@ async fn upgrade(State(c): State<Arc<Compass>>, ws: WebSocketUpgrade) -> Respons
         .max_frame_size(max)
         .on_upgrade(move |socket| async move {
             let session = Session::new(c.client.clone(), c.limits.clone());
-            serve(socket, session).await;
+            serve(socket, session, max).await;
             drop(permit);
         })
 }
 
-/// Answer wire messages until the client leaves, goes quiet, or the session reaches its time limit; then drop the
-/// session's database.
-async fn serve(mut socket: WebSocket, mut session: Session) {
+/// Answer the Compass client until it leaves, goes quiet, or the session reaches its time limit; then drop the
+/// session's database. Frames are the tunnel framing in `mux.rs`; the streams inside carry MongoDB wire messages.
+async fn serve(mut socket: WebSocket, mut session: Session, max_message: usize) {
+    let mut streams = mux::Streams::new(max_message);
     let deadline = tokio::time::Instant::now() + Duration::from_secs(MAX_SESSION_SECS);
-    loop {
+    'session: loop {
         let wait = Duration::from_secs(IDLE_SECS)
             .min(deadline.saturating_duration_since(tokio::time::Instant::now()));
         if wait.is_zero() {
@@ -101,41 +102,57 @@ async fn serve(mut socket: WebSocket, mut session: Session) {
             Ok(Some(Ok(m))) => m,
             _ => break,
         };
-        let Message::Binary(bytes) = msg else {
-            match msg {
-                Message::Close(_) => break,
-                Message::Ping(_) | Message::Pong(_) => continue,
-                _ => {
-                    let reply = encode_msg(
-                        0,
-                        &Rejection::bad("send binary wire messages only").to_reply(),
-                    );
-                    let _ = socket.send(Message::Binary(reply.into())).await;
-                    break;
-                }
-            }
+        let bytes = match msg {
+            Message::Binary(b) => b,
+            Message::Close(_) => break,
+            Message::Ping(_) | Message::Pong(_) => continue,
+            Message::Text(_) => break,
         };
-        let reply = match decode(&bytes) {
-            Ok(Request::Msg {
-                request_id,
-                command,
-            }) => encode_msg(request_id, &session.handle(command).await),
-            Ok(Request::Query {
-                request_id,
-                db,
-                mut command,
-            }) => {
-                command.insert("$db", db);
-                encode_reply(request_id, &session.handle(command).await)
-            }
+        let Some((header, payload)) = mux::parse_frame(&bytes) else {
+            break; // not our framing: nothing sensible to answer on
+        };
+        if header.v == -1 {
+            streams.close(header.port);
+            continue;
+        }
+        let messages = match streams.push(header.port, payload) {
+            Ok(m) => m,
             Err(e) => {
-                let reply = encode_msg(0, &Rejection::bad(e.0).to_reply());
-                let _ = socket.send(Message::Binary(reply.into())).await;
-                break;
+                let _ = socket
+                    .send(Message::Binary(mux::error_frame(header.port, &e).into()))
+                    .await;
+                continue;
             }
         };
-        if socket.send(Message::Binary(reply.into())).await.is_err() {
-            break;
+        for message in messages {
+            let reply = match decode(&message) {
+                Ok(Request::Msg {
+                    request_id,
+                    command,
+                }) => encode_msg(request_id, &session.handle(command).await),
+                Ok(Request::Query {
+                    request_id,
+                    db,
+                    mut command,
+                }) => {
+                    command.insert("$db", db);
+                    encode_reply(request_id, &session.handle(command).await)
+                }
+                Err(e) => {
+                    let _ = socket
+                        .send(Message::Binary(mux::error_frame(header.port, &e.0).into()))
+                        .await;
+                    streams.close(header.port);
+                    continue 'session;
+                }
+            };
+            if socket
+                .send(Message::Binary(mux::data_frame(header.port, &reply).into()))
+                .await
+                .is_err()
+            {
+                break 'session;
+            }
         }
     }
     session.close().await;

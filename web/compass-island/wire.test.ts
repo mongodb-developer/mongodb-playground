@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: SSPL-1.0
 import { describe, expect, it } from 'vitest';
-import { decodeReply, encodeMsg } from './wire';
+import { decodeFrame, decodeReply, encodeFrame, encodeMsg } from './wire';
 
 describe('wire', () => {
   it('encodes an OP_MSG exactly as the proxy expects (header, flags, kind 0, BSON body)', () => {
@@ -39,6 +39,32 @@ describe('wire', () => {
     const { responseTo, doc } = decodeReply(out.buffer);
     expect(responseTo).toBe(5);
     expect(doc).toEqual({ ok: 1, ismaster: true, maxWireVersion: 21 });
+  });
+
+  it('wraps a wire message in the tunnel header the proxy expects', () => {
+    const msg = encodeMsg(1, { ping: 1 });
+    const frame = new Uint8Array(encodeFrame(4, msg));
+    const headerLen = new DataView(frame.buffer).getInt32(0, true);
+    // the header is a BSON document, then exactly the wire message
+    expect(frame.length).toBe(headerLen + msg.byteLength);
+    expect(frame.slice(headerLen)).toEqual(new Uint8Array(msg));
+    const text = new TextDecoder().decode(frame.slice(0, headerLen));
+    for (const k of ['v', 'sa', 'sp', 'da', 'dp', 'sz']) expect(text).toContain(k);
+  });
+
+  it('reads a server frame: the client port in dp, the payload after the header', () => {
+    // header {v:1, dp:4, sz:3} then 3 bytes
+    const header = new Uint8Array([
+      0x1b, 0, 0, 0, 0x10, 0x76, 0, 1, 0, 0, 0, 0x10, 0x64, 0x70, 0, 4, 0, 0, 0, 0x10, 0x73, 0x7a, 0, 3, 0, 0, 0, 0,
+    ]);
+    const frame = new Uint8Array(header.length + 3);
+    frame.set(header, 0);
+    frame.set([7, 8, 9], header.length);
+    new DataView(frame.buffer).setInt32(0, header.length, true);
+    const out = decodeFrame(frame.buffer);
+    expect(out.port).toBe(4);
+    expect(out.error).toBeUndefined();
+    expect(new Uint8Array(out.payload)).toEqual(new Uint8Array([7, 8, 9]));
   });
 
   it('rejects a message whose length does not match', () => {

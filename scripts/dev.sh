@@ -8,5 +8,7 @@ export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 export MONGODB_URI="${MONGODB_URI:-mongodb://localhost:6310/?directConnection=true}"
 export PORT="${PORT:-8081}"
 export STATS_DISABLED="${STATS_DISABLED:-1}"
+# Local runs show the work-in-progress Compass Online page; it is off by default everywhere else.
+export FEATURE_COMPASS="${FEATURE_COMPASS:-1}"
 [ -f web/dist/index.html ] || (cd web && npm install --no-audit --no-fund && npm run build)
 exec cargo run -p playground-api

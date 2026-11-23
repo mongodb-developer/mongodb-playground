@@ -6,7 +6,7 @@ description: Work in progress: MongoDB Compass in the browser, running against t
 # Compass Online
 
 **Work in progress.** The Compass interface itself is not here yet; the page only checks the connection to the sandbox
-proxy (`GET /api/v1/compass/ws`, a WebSocket carrying the MongoDB wire protocol). What it will do may change. It is shown
+proxy (`GET /api/v1/compass/ws`, a WebSocket that tunnels MongoDB wire-protocol connections). What it will do may change. It is shown
 only when the deployment turns the feature on (`limits.features.compass`). Agents: there is no MCP tool for it; use
 `run_query` and the REST API.
 

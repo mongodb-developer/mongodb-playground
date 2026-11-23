@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: SSPL-1.0
 //
-// The few bytes of MongoDB wire protocol the page needs: build an OP_MSG command and read the reply. Each WebSocket
-// binary frame is one complete wire message (see crates/compass/src/wire.rs). This is deliberately tiny: it covers the
-// handshake, ping and a collection listing, not the full BSON spec.
+// The few bytes the page needs to talk to the proxy the way the Compass web client does: a BSON header
+// {v, sa, sp, da, dp, sz} followed by the bytes of one virtual TCP stream, which carries MongoDB OP_MSG messages (see
+// crates/compass/src/mux.rs and Compass's multiplex-link.ts). This is deliberately tiny: it covers the handshake, ping
+// and a collection listing, not the full BSON spec.
 
 const OP_MSG = 2013;
 
@@ -61,6 +62,16 @@ export function encodeMsg(requestId: number, command: Record<string, string | nu
   v.setUint32(16, 0, true); // flags
   out[20] = 0; // kind 0
   out.set(doc, 21);
+  return out.buffer;
+}
+
+/** One tunnel frame for the stream `port`: the header, then the wire message. */
+export function encodeFrame(port: number, wireMessage: ArrayBuffer): ArrayBuffer {
+  const payload = new Uint8Array(wireMessage);
+  const header = encodeDoc({ v: 1, sa: 'a', sp: port, da: 'playground', dp: 27017, sz: payload.length });
+  const out = new Uint8Array(header.length + payload.length);
+  out.set(header, 0);
+  out.set(payload, header.length);
   return out.buffer;
 }
 
@@ -126,4 +137,15 @@ export function decodeReply(buf: ArrayBuffer): { responseTo: number; doc: { [k: 
   if (op === OP_MSG) return { responseTo, doc: readDoc(v, 21)[0] };
   if (op === 1) return { responseTo, doc: readDoc(v, 36)[0] };
   throw new Error(`unexpected opcode ${op}`);
+}
+
+/** A server frame: the client port it is for (`dp`), `er` when the stream was closed with an error, and the payload. */
+export function decodeFrame(buf: ArrayBuffer): { port: number; error?: string; payload: ArrayBuffer } {
+  const v = new DataView(buf);
+  const [header, end] = readDoc(v, 0);
+  return {
+    port: Number(header.dp),
+    error: header.v === -1 ? String(header.er ?? 'stream closed') : undefined,
+    payload: buf.slice(end),
+  };
 }
