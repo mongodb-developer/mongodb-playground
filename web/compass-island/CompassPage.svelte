@@ -194,7 +194,7 @@
       <ul>
         <li>
           <strong>Saving and sharing.</strong> A sandbox session cannot be saved or shared: there are no share links, and Compass's
-          saved queries and saved aggregations are turned off. A page refresh keeps your sandbox (click the connection again to reconnect), but
+          saved queries and saved aggregations are turned off. A page refresh keeps your sandbox (Compass reconnects and reopens where you were), but
           everything is deleted when the session ends, when you press Reset, or about two minutes after you close the tab, and it is
           not carried over to the MongoDB Playground. To keep or share work, use the
           <a href="/">MongoDB Playground</a> directly: Share gives a link and Export gives a mongosh script.

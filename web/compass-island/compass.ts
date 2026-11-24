@@ -47,6 +47,14 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
+function safeSessionStorage(): RouteStore | null {
+  try {
+    return sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 type Runtime = {
   React: { createElement: (c: unknown, p: unknown) => unknown };
   ReactDOM: { createRoot: (el: HTMLElement) => { render: (e: unknown) => void; unmount: () => void } };
@@ -68,6 +76,55 @@ function sandboxToken(): string {
   } catch {
     return crypto.randomUUID(); // storage blocked: the session just will not survive a refresh
   }
+}
+
+/** Where this tab left off, as one of Compass's own routes (`/explorer/<connection>/<db>/<collection>/<tab>`). */
+const ROUTE_KEY = 'compass-sandbox-route';
+
+/** With nothing saved yet, open the one saved connection straight away (there is only one to choose). */
+export const DEFAULT_ROUTE = `/explorer/${CONNECTION.id}`;
+
+/** The slice of `Storage` the history needs (session storage in the page, a plain map in tests). */
+export type RouteStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/**
+ * A tiny stand-in for the `history` object Compass takes. Compass reads the starting route from it (which is how it knows
+ * to connect on its own and reopen the collection you were in) and writes the route back as you move around. The route is
+ * kept in this tab's session storage next to the session token, so a refresh lands exactly where you were. It never touches
+ * the browser's address bar or back button.
+ */
+export function createSandboxHistory(store: RouteStore | null) {
+  let pathname = DEFAULT_ROUTE;
+  try {
+    pathname = store?.getItem(ROUTE_KEY) ?? DEFAULT_ROUTE;
+  } catch {
+    /* storage blocked: start from the default */
+  }
+  const location = () => ({ pathname, search: '', hash: '', state: null, key: 'sandbox' });
+  const set = (to: unknown) => {
+    pathname = typeof to === 'string' ? to : String((to as { pathname?: string }).pathname ?? pathname);
+    try {
+      store?.setItem(ROUTE_KEY, pathname);
+    } catch {
+      /* storage blocked: the route just will not survive a refresh */
+    }
+  };
+  return {
+    get location() {
+      return location();
+    },
+    action: 'REPLACE',
+    length: 1,
+    push: set,
+    replace: set,
+    go: () => {},
+    goBack: () => {},
+    goForward: () => {},
+    // Compass asks to block navigation away from the page; the sandbox never navigates, so nothing is ever blocked
+    block: (_blocker?: unknown) => () => {},
+    listen: (_listener?: unknown) => () => {},
+    createHref: (to: { pathname?: string } | string) => (typeof to === 'string' ? to : (to.pathname ?? '')),
+  };
 }
 
 /** The Compass WebSocket address with this tab's session token (other addresses are left alone). */
@@ -92,6 +149,7 @@ export function resetSandbox(): void {
   }
   try {
     sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(ROUTE_KEY);
   } catch {
     /* storage blocked */
   }
@@ -156,8 +214,9 @@ export async function mountCompass(
   });
   const mod = (await import(/* @vite-ignore */ `${BASE}/compass-web.mjs`)) as { CompassWeb: unknown };
   const root = g.ReactDOM.createRoot(el);
+  const history = createSandboxHistory(safeSessionStorage());
   // Rendering the same component with a new `darkMode` updates Compass in place (its state and connection are kept).
-  const render = (dark: boolean) => root.render(g.React.createElement(mod.CompassWeb, { orgId: '', projectId: '', darkMode: dark }));
+  const render = (dark: boolean) => root.render(g.React.createElement(mod.CompassWeb, { orgId: '', projectId: '', darkMode: dark, history }));
   render(darkMode);
   return { setDarkMode: render, unmount: () => root.unmount() };
 }

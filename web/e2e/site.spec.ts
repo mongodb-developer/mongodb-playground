@@ -175,9 +175,7 @@ test('the Compass interface loads and connects through the proxy (when the bundl
   await expect(page.getByTestId('compass-timer')).toContainText(/Ends in (29|30):/, { timeout: 30000 });
   // only the one saved connection exists, and none can be added
   await expect(ui.getByText('Add new connection')).toHaveCount(0);
-  await ui.getByTestId('playground-sandbox').click();
-  await ui.getByRole('button', { name: /^connect$/i }).click();
-  // connected: the proxy lists its one database
+  // Compass connects by itself (there is only one saved connection): the proxy lists its one database
   await ui.getByTestId('playground-sandbox.playground').click({ timeout: 30000 });
   // create a collection, and only the tabs the proxy can serve are there
   await ui.getByRole('button', { name: 'Create collection' }).last().click();
@@ -186,13 +184,10 @@ test('the Compass interface loads and connects through the proxy (when the bundl
   await expect(ui.getByText('This collection has no data')).toBeVisible({ timeout: 30000 });
   for (const tab of ['Documents', 'Aggregations', 'Indexes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toBeVisible();
   for (const tab of ['Schema', 'Validation', 'Global Writes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toHaveCount(0);
-  // a page refresh keeps the sandbox: reconnect and the collection is still there
+  // a page refresh keeps the sandbox: Compass reconnects by itself and reopens the collection you were in
   await page.reload();
-  await expect(ui.getByText('Playground sandbox')).toBeVisible({ timeout: 30000 });
-  await ui.getByTestId('playground-sandbox').click();
-  await ui.getByRole('button', { name: /^connect$/i }).click();
-  await ui.getByTestId('playground-sandbox.playground').click({ timeout: 30000 });
   await expect(ui.getByText('people', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  await expect(ui.getByText('This collection has no data')).toBeVisible({ timeout: 30000 });
   // Reset sandbox: the page reloads and starts again on a fresh, empty database
   page.once('dialog', (d) => d.accept());
   await Promise.all([page.waitForEvent('load'), page.getByTestId('compass-reset').click()]);
