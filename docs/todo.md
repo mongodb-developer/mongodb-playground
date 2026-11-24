@@ -40,10 +40,11 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
 - [ ] **Rollout:** enable `feature_compass` in dev, then staging, then production, in that order.
 
 **Not verified yet**
-- [ ] **Browser tests, and the smoke test's new no-credentials check:** run `scripts/test-with-atlas-local.sh` (it now scans every
-  public response and the built web files for connection strings) and confirm the Compass e2e tests pass (they were written from hand-driven clicks): the flag-on and flag-off
-  runs of `site.spec.ts`, and the `mobile` project's Compass test (the phone layout itself was checked in the preview: a notice
-  instead of Compass, with a "try anyway" button).
+- [ ] **Mobile Compass e2e test:** run `FEATURE_COMPASS=1 scripts/e2e.sh --project=mobile` (it is skipped without the flag).
+  The desktop projects pass with the flag on (39 of 39) and off.
+- [ ] **Full database suite and the smoke test's no-credentials check:** `scripts/test-with-atlas-local.sh` stalled in the core
+  search-index tests on the local Atlas deployment (not Compass code; the 7 Compass integration tests pass). Restart Docker
+  Desktop and rerun it; if the search tests still hang, make them fail fast instead of freezing the shared lock.
 - [ ] **Image build with the bundle:** `docker build --build-arg BUILD_COMPASS=1` and Cloud Build with `_BUILD_COMPASS=1`
   have never run (Node 24 base image, build time, image size). The `licence-check` Cloud Build step has not run in the real pipeline.
 - [ ] **Session ends:** let a session expire and check the red timer state, and that the database is dropped after the idle limit,
