@@ -4,7 +4,7 @@
 // The bundle is optional: a deployment that did not build it gets a message instead. Nothing here sends a connection
 // string anywhere: the one saved connection points at a made-up host, because the proxy ignores the address.
 
-import { sessionTiming, type SessionTiming } from './wire';
+import { encodeDoc, sessionTiming, type SessionTiming } from './wire';
 
 /** Where the build script puts the bundle (see build-compass-web.sh). */
 export const BASE = '/compass-web';
@@ -54,6 +54,49 @@ type Runtime = {
 
 const WS_SUFFIX = '/api/v1/compass/ws';
 
+/** The sandbox session's token lives in this tab's session storage, so a refresh finds its session again (a new tab gets its own). */
+const TOKEN_KEY = 'compass-sandbox-session';
+
+function sandboxToken(): string {
+  try {
+    let t = sessionStorage.getItem(TOKEN_KEY);
+    if (!t) {
+      t = crypto.randomUUID();
+      sessionStorage.setItem(TOKEN_KEY, t);
+    }
+    return t;
+  } catch {
+    return crypto.randomUUID(); // storage blocked: the session just will not survive a refresh
+  }
+}
+
+/** The Compass WebSocket address with this tab's session token (other addresses are left alone). */
+function withToken(url: string | URL): string | URL {
+  const u = new URL(String(url), location.href);
+  if (!u.pathname.endsWith(WS_SUFFIX)) return url;
+  u.searchParams.set('session', sandboxToken());
+  return u.toString();
+}
+
+let activeSocket: WebSocket | null = null;
+
+/** Reset: end the session on the server for good (it drops the sandbox database) and forget the token, so a reload starts fresh. */
+export function resetSandbox(): void {
+  try {
+    if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
+      const header = encodeDoc({ v: 1, sa: 'a', sp: 0, da: 'playground', dp: 0, sz: 0, sandbox: { reset: 1 } });
+      activeSocket.send(header);
+    }
+  } catch {
+    /* the server drops an abandoned session after a couple of minutes anyway */
+  }
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 /** Wrap WebSocket (once) so the page hears the proxy's session countdown on Compass's own connection. */
 function trackSession(onTiming: (t: SessionTiming) => void) {
   const w = window as unknown as { __compassSessionTracked?: boolean; WebSocket: typeof WebSocket };
@@ -62,8 +105,9 @@ function trackSession(onTiming: (t: SessionTiming) => void) {
   const Native = w.WebSocket;
   class Tracked extends Native {
     constructor(url: string | URL, protocols?: string | string[]) {
-      super(url, protocols);
-      if (!String(url).endsWith(WS_SUFFIX)) return;
+      super(withToken(url), protocols);
+      if (!new URL(String(url), location.href).pathname.endsWith(WS_SUFFIX)) return;
+      activeSocket = this;
       let ended = false;
       this.addEventListener('message', (e: MessageEvent) => {
         if (!(e.data instanceof ArrayBuffer)) return;

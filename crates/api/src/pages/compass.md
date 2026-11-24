@@ -27,14 +27,15 @@ For the full experience, with your own databases and every feature, download the
 - {{maxIndexes}} indexes per collection besides `_id`, {{maxTimeSeconds}} s per operation
 - Replies up to 48 MB, 600 commands per minute
 - A session lasts at most **30 minutes**, and ends after **5 minutes without a command** (Compass's background heartbeats do
-  not count); the page shows a countdown. Its data is deleted when it ends
+  not count); the page shows a countdown, and a page refresh keeps the session and its clock. Its data is deleted when it ends
 - Everything is public and ephemeral: do not put secrets or personal data in it
 
 ## Not available here
 
 - **Saving and sharing.** A sandbox session cannot be saved or shared: there are no share links, and Compass's saved queries and
-  saved aggregations are turned off. Everything is deleted when the session ends, when you reset, or when you close the tab,
-  and it is not carried over to the MongoDB Playground. To keep or share work, use the MongoDB Playground directly
+  saved aggregations are turned off. A page refresh keeps your sandbox (click the connection again to reconnect), but everything
+  is deleted when the session ends, when you press Reset, or about two minutes after you close the tab, and it is not carried
+  over to the MongoDB Playground. To keep or share work, use the MongoDB Playground directly
   ({{origin}}/): Share gives a link and Export gives a mongosh script.
 - **Atlas Search and Vector Search** (search indexes, `$search`, `$vectorSearch`): not available in this online version.
   Try them in the MongoDB Playground directly ({{origin}}/), or with `POST /api/v1/run`.

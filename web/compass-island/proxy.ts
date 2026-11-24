@@ -24,7 +24,8 @@ type Doc = { [k: string]: Bsonish };
 /** Send each command and resolve with the replies in order. */
 function exchange(url: string, commands: Record<string, string | number>[], timeoutMs: number): Promise<Doc[]> {
   return new Promise((resolve, reject) => {
-    const ws = new NativeWebSocket(url);
+    // ?probe: this check is not a sandbox session, so the server neither keeps nor counts it
+    const ws = new NativeWebSocket(`${url}?probe=1`);
     ws.binaryType = 'arraybuffer';
     const replies = new Map<number, Doc>(); // by stream port (one stream per command)
     const timer = setTimeout(() => {

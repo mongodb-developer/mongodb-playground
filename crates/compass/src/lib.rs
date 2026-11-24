@@ -2,21 +2,33 @@
 //! MongoDB Compass Online, server half. A limited version, behind the `FEATURE_COMPASS` flag.
 //!
 //! `GET /api/v1/compass/ws` upgrades to a WebSocket that tunnels MongoDB wire-protocol connections, in the framing the
-//! Compass web client uses (see `mux.rs`). The browser never talks to MongoDB: each command is decoded, cleared by the same rules as the playground
-//! (see `filter.rs`), run by this process against a throwaway per-session database, and the reply is sent back.
-//! The connection string stays on the server. See `docs/adr/0001-compass-licensing.md` for the licensing of this crate.
+//! Compass web client uses (see `mux.rs`). The browser never talks to MongoDB: each command is decoded, cleared by the same
+//! rules as the playground (see `filter.rs`), run by this process against a throwaway per-session database, and the reply is
+//! sent back. The connection string stays on the server.
+//!
+//! A page refresh does not reset the sandbox: the page sends a random token (`?session=`, kept in the tab's session storage),
+//! and when the connection drops the session is parked for two minutes instead of dropped, so the reconnecting page picks it
+//! up again with its data and its clocks. Pressing Reset (a `reset` frame) or a session that goes idle or reaches its time
+//! limit drops it for good. See `docs/adr/0001-compass-licensing.md` for the licensing of this crate.
 
 mod filter;
 mod mux;
 mod session;
 mod wire;
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+    time::Duration,
+};
 
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        State,
+        Query, State,
     },
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
@@ -28,7 +40,10 @@ use playground_core::{
     stats::{Event, Stats},
     Limits,
 };
-use tokio::sync::Semaphore;
+use tokio::{
+    sync::{oneshot, Semaphore},
+    time::Instant,
+};
 
 pub use filter::{Filter, KEEPALIVE, VISIBLE_DB};
 pub use session::{new_db_name, Session};
@@ -42,10 +57,52 @@ pub const MAX_SESSIONS: usize = 20;
 pub const IDLE_SECS: u64 = 300;
 /// A session lasts at most this long. Its database is named `pgc_...`, which the sweep job only drops after an hour.
 pub const MAX_SESSION_SECS: u64 = 1800;
+/// After the connection drops (a page refresh, a network blip) the session waits this long for its page to come back.
+pub const GRACE_SECS: u64 = 120;
+/// Sessions waiting for their page at once; past this a dropped connection ends its session straight away.
+pub const MAX_PARKED: usize = 100;
 
 /// Builds the part of a stats event that comes from the request (client kind, rotating session id, salted address hash,
 /// country; never the address). The API supplies it, so these stats follow the same privacy rules as the rest.
 pub type EventBase = Arc<dyn Fn(&HeaderMap) -> Event + Send + Sync>;
+
+/// A sandbox session: the database, the clocks and the usage counts. It outlives a single connection.
+struct Live {
+    session: Session,
+    started: Instant,
+    deadline: Instant,
+    idle_deadline: Instant,
+    /// From the first connection's request (client kind, rotating id, salted hash, country).
+    base: Event,
+}
+
+impl Live {
+    fn new(client: Client, limits: Limits, base: Event) -> Self {
+        let now = Instant::now();
+        Self {
+            session: Session::new(client, limits),
+            started: now,
+            deadline: now + Duration::from_secs(MAX_SESSION_SECS),
+            idle_deadline: now + Duration::from_secs(IDLE_SECS),
+            base,
+        }
+    }
+
+    /// Past its time limit or idle limit (checked when a page comes back to a parked session).
+    fn expired(&self) -> bool {
+        let now = Instant::now();
+        now >= self.deadline || now >= self.idle_deadline
+    }
+}
+
+enum Slot {
+    /// A connection is using the session; sending on this makes it let go (a newer page took over).
+    Active(oneshot::Sender<()>),
+    Parked {
+        live: Box<Live>,
+        generation: u64,
+    },
+}
 
 pub struct Compass {
     client: Client,
@@ -53,6 +110,8 @@ pub struct Compass {
     slots: Arc<Semaphore>,
     stats: Stats,
     base: EventBase,
+    sessions: Mutex<HashMap<String, Slot>>,
+    generation: AtomicU64,
 }
 
 impl Compass {
@@ -64,7 +123,97 @@ impl Compass {
             slots: Arc::new(Semaphore::new(MAX_SESSIONS)),
             stats,
             base,
+            sessions: Mutex::new(HashMap::new()),
+            generation: AtomicU64::new(0),
         })
+    }
+
+    fn parked_count(&self) -> usize {
+        let map = self.sessions.lock().unwrap();
+        map.values()
+            .filter(|s| matches!(s, Slot::Parked { .. }))
+            .count()
+    }
+
+    /// The parked session for `token`, if its page is coming back. If another connection still holds it (a refresh that
+    /// beat the old connection's close), ask that one to let go and wait briefly for it to park.
+    async fn take(&self, token: &str) -> Option<Box<Live>> {
+        let mut kicked = false;
+        for _ in 0..30 {
+            let kick = {
+                let mut map = self.sessions.lock().unwrap();
+                match map.remove(token) {
+                    Some(Slot::Parked { live, .. }) => return Some(live),
+                    Some(Slot::Active(kick)) => Some(kick),
+                    None if kicked => None,
+                    None => return None,
+                }
+            };
+            if let Some(kick) = kick {
+                let _ = kick.send(());
+                kicked = true;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        None
+    }
+
+    fn register(&self, token: &str) -> oneshot::Receiver<()> {
+        let (tx, rx) = oneshot::channel();
+        self.sessions
+            .lock()
+            .unwrap()
+            .insert(token.to_string(), Slot::Active(tx));
+        rx
+    }
+
+    /// Keep the session for its page to come back, and drop it for good if it does not.
+    fn park(self: &Arc<Self>, token: String, live: Box<Live>) {
+        let generation = self.generation.fetch_add(1, Ordering::Relaxed);
+        self.sessions
+            .lock()
+            .unwrap()
+            .insert(token.clone(), Slot::Parked { live, generation });
+        let c = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(GRACE_SECS)).await;
+            let live = {
+                let mut map = c.sessions.lock().unwrap();
+                match map.get(&token) {
+                    Some(Slot::Parked { generation: g, .. }) if *g == generation => {
+                        match map.remove(&token) {
+                            Some(Slot::Parked { live, .. }) => Some(live),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                }
+            };
+            if let Some(live) = live {
+                c.finish(*live, "expired").await;
+            }
+        });
+    }
+
+    /// The session is over for good: record its summary and drop its database.
+    async fn finish(&self, live: Live, reason: &str) {
+        // One summary per session: how long, how many real commands, why it ended, refusals by kind. Counts only: no query
+        // text, no documents (see playground_core::stats).
+        let (cmds, refused) = live.session.usage();
+        let mut detail = mongodb::bson::Document::new();
+        for (kind, n) in refused {
+            detail.insert(*kind, *n);
+        }
+        self.stats.record(Event {
+            kind: "compass_session".into(),
+            ok: true,
+            dur_ms: Some(live.started.elapsed().as_millis() as i64),
+            err_code: Some(reason.into()),
+            cmds: Some(cmds),
+            detail: Some(detail).filter(|d| !d.is_empty()),
+            ..live.base.clone()
+        });
+        live.session.close().await;
     }
 }
 
@@ -73,19 +222,30 @@ pub fn router<S: Clone + Send + Sync + 'static>(compass: Arc<Compass>) -> Router
     Router::new().route("/compass/ws", get(upgrade).with_state(compass))
 }
 
+/// A token is random and made by the page: letters, digits and dashes, at least 16 long.
+fn valid_token(t: &str) -> bool {
+    (16..=64).contains(&t.len()) && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
 async fn upgrade(
     State(c): State<Arc<Compass>>,
+    Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Response {
+    // `probe`: the page's own connection check. It is not a sandbox session, so it is neither kept nor counted.
+    let probe = params.contains_key("probe");
+    let token = params.get("session").filter(|t| valid_token(t)).cloned();
     let base = (c.base)(&headers);
     let Ok(permit) = c.slots.clone().try_acquire_owned() else {
-        c.stats.record(Event {
-            kind: "compass_busy".into(),
-            ok: false,
-            err_code: Some("busy".into()),
-            ..base
-        });
+        if !probe {
+            c.stats.record(Event {
+                kind: "compass_busy".into(),
+                ok: false,
+                err_code: Some("busy".into()),
+                ..base
+            });
+        }
         let mut res = (
             StatusCode::SERVICE_UNAVAILABLE,
             r#"{"error":{"code":"busy","message":"too many Compass sessions are open","hint":"Retry in a few seconds."}}"#,
@@ -103,83 +263,122 @@ async fn upgrade(
     ws.max_message_size(max)
         .max_frame_size(max)
         .on_upgrade(move |socket| async move {
-            c.stats.record(Event {
-                kind: "compass_session_start".into(),
-                ok: true,
-                ..base.clone()
-            });
-            let started = std::time::Instant::now();
-            let mut session = Session::new(c.client.clone(), c.limits.clone());
-            let reason = serve(socket, &mut session, max).await;
-            // One summary per session: how long, how many real commands, why it ended, refusals by kind. Counts only:
-            // no query text, no documents (see playground_core::stats).
-            let (cmds, refused) = session.usage();
-            let mut detail = mongodb::bson::Document::new();
-            for (kind, n) in refused {
-                detail.insert(*kind, *n);
+            // A page coming back (a refresh) picks its session up again, unless it ran out of time while it was away.
+            let mut live = None;
+            if let Some(t) = &token {
+                if let Some(parked) = c.take(t).await {
+                    if parked.expired() {
+                        c.finish(*parked, "expired").await;
+                    } else {
+                        c.stats.record(Event {
+                            kind: "compass_session_resume".into(),
+                            ok: true,
+                            ..base.clone()
+                        });
+                        live = Some(parked);
+                    }
+                }
             }
-            c.stats.record(Event {
-                kind: "compass_session".into(),
-                ok: true,
-                dur_ms: Some(started.elapsed().as_millis() as i64),
-                err_code: Some(reason.into()),
-                cmds: Some(cmds),
-                detail: Some(detail).filter(|d| !d.is_empty()),
-                ..base
-            });
+            let mut live = match live {
+                Some(l) => l,
+                None => {
+                    if !probe {
+                        c.stats.record(Event {
+                            kind: "compass_session_start".into(),
+                            ok: true,
+                            ..base.clone()
+                        });
+                    }
+                    Box::new(Live::new(c.client.clone(), c.limits.clone(), base))
+                }
+            };
+            let kick = match &token {
+                Some(t) => c.register(t),
+                None => oneshot::channel().1,
+            };
+            let reason = serve(socket, &mut live, max, kick).await;
+            // A dropped connection (refresh, network blip) keeps the session for its page; everything else ends it.
+            let keep = token
+                .as_ref()
+                .filter(|_| matches!(reason, "closed" | "kicked") && c.parked_count() < MAX_PARKED);
+            match keep {
+                Some(t) => c.park(t.clone(), live),
+                None => {
+                    if let Some(t) = &token {
+                        let mut map = c.sessions.lock().unwrap();
+                        if matches!(map.get(t), Some(Slot::Active(_))) {
+                            map.remove(t);
+                        }
+                    }
+                    if probe {
+                        live.session.close().await;
+                    } else {
+                        c.finish(*live, reason).await;
+                    }
+                }
+            }
             drop(permit);
         })
 }
 
-/// Answer the Compass client until it leaves, goes idle, or the session reaches its time limit; then drop the session's
-/// database. Frames are the tunnel framing in `mux.rs`; the streams inside carry MongoDB wire messages. The client is told
-/// the time left (`mux::session_frame`) at the start, after every real command, and when the session ends.
-async fn serve(mut socket: WebSocket, session: &mut Session, max_message: usize) -> &'static str {
-    use tokio::time::Instant;
+/// Answer the Compass client until it leaves, goes idle, asks for a reset, is replaced by a newer page, or the session
+/// reaches its time limit. Frames are the tunnel framing in `mux.rs`; the streams inside carry MongoDB wire messages. The
+/// client is told the time left (`mux::session_frame`) at the start, after every real command, and when the session ends.
+/// The session's database is not dropped here: the caller decides whether the session is kept or ends.
+async fn serve(
+    mut socket: WebSocket,
+    live: &mut Live,
+    max_message: usize,
+    mut kick: oneshot::Receiver<()>,
+) -> &'static str {
     let mut streams = mux::Streams::new(max_message);
-    let deadline = Instant::now() + Duration::from_secs(MAX_SESSION_SECS);
-    let mut idle_deadline = Instant::now() + Duration::from_secs(IDLE_SECS);
     let left = |t: Instant| t.saturating_duration_since(Instant::now()).as_millis() as i64;
-    let ended: &str;
+    let ended: &'static str;
 
-    let hello = mux::session_frame(left(deadline), left(idle_deadline), None);
+    let hello = mux::session_frame(left(live.deadline), left(live.idle_deadline), None);
     let _ = socket.send(Message::Binary(hello.into())).await;
 
     'session: loop {
-        let until = deadline.min(idle_deadline);
+        let until = live.deadline.min(live.idle_deadline);
         let wait = until.saturating_duration_since(Instant::now());
         if wait.is_zero() {
-            ended = if idle_deadline <= deadline {
+            ended = if live.idle_deadline <= live.deadline {
                 "idle"
             } else {
                 "limit"
             };
             break;
         }
-        let msg = match tokio::time::timeout(wait, socket.recv()).await {
-            Ok(Some(Ok(m))) => m,
-            Ok(_) => {
-                ended = "closed";
+        let msg = tokio::select! {
+            _ = &mut kick => {
+                ended = "kicked";
                 break;
             }
-            Err(_) => continue, // a deadline passed: the check at the top of the loop ends the session
+            r = tokio::time::timeout(wait, socket.recv()) => match r {
+                Ok(Some(Ok(m))) => m,
+                Ok(_) => {
+                    ended = "closed";
+                    break;
+                }
+                Err(_) => continue, // a deadline passed: the check at the top of the loop ends the session
+            }
         };
         let bytes = match msg {
             Message::Binary(b) => b,
-            Message::Close(_) => {
+            Message::Close(_) | Message::Text(_) => {
                 ended = "closed";
                 break;
             }
             Message::Ping(_) | Message::Pong(_) => continue,
-            Message::Text(_) => {
-                ended = "closed";
-                break;
-            }
         };
         let Some((header, payload)) = mux::parse_frame(&bytes) else {
             ended = "closed";
             break; // not our framing: nothing sensible to answer on
         };
+        if header.reset {
+            ended = "reset";
+            break;
+        }
         if header.v == -1 {
             streams.close(header.port);
             continue;
@@ -201,7 +400,10 @@ async fn serve(mut socket: WebSocket, session: &mut Session, max_message: usize)
                     command,
                 }) => {
                     let name = command.keys().next().cloned().unwrap_or_default();
-                    (encode_msg(request_id, &session.handle(command).await), name)
+                    (
+                        encode_msg(request_id, &live.session.handle(command).await),
+                        name,
+                    )
                 }
                 Ok(Request::Query {
                     request_id,
@@ -211,7 +413,7 @@ async fn serve(mut socket: WebSocket, session: &mut Session, max_message: usize)
                     let name = command.keys().next().cloned().unwrap_or_default();
                     command.insert("$db", db);
                     (
-                        encode_reply(request_id, &session.handle(command).await),
+                        encode_reply(request_id, &live.session.handle(command).await),
                         name,
                     )
                 }
@@ -234,19 +436,18 @@ async fn serve(mut socket: WebSocket, session: &mut Session, max_message: usize)
             }
         }
         if real_command {
-            idle_deadline = Instant::now() + Duration::from_secs(IDLE_SECS);
-            let tick = mux::session_frame(left(deadline), left(idle_deadline), None);
+            live.idle_deadline = Instant::now() + Duration::from_secs(IDLE_SECS);
+            let tick = mux::session_frame(left(live.deadline), left(live.idle_deadline), None);
             if socket.send(Message::Binary(tick.into())).await.is_err() {
                 ended = "closed";
                 break;
             }
         }
     }
-    if ended != "closed" {
+    if matches!(ended, "idle" | "limit") {
         let last = mux::session_frame(0, 0, Some(ended));
         let _ = socket.send(Message::Binary(last.into())).await;
     }
-    session.close().await;
     let _ = socket.send(Message::Close(None)).await;
     ended
 }

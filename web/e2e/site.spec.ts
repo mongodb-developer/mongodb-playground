@@ -183,6 +183,13 @@ test('the Compass interface loads and connects through the proxy (when the bundl
   await expect(ui.getByText('This collection has no data')).toBeVisible({ timeout: 30000 });
   for (const tab of ['Documents', 'Aggregations', 'Indexes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toBeVisible();
   for (const tab of ['Schema', 'Validation', 'Global Writes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toHaveCount(0);
+  // a page refresh keeps the sandbox: reconnect and the collection is still there
+  await page.reload();
+  await expect(ui.getByText('Playground sandbox')).toBeVisible({ timeout: 30000 });
+  await ui.getByTestId('playground-sandbox').click();
+  await ui.getByRole('button', { name: /^connect$/i }).click();
+  await ui.getByTestId('playground-sandbox.playground').click({ timeout: 30000 });
+  await expect(ui.getByText('people', { exact: true }).first()).toBeVisible({ timeout: 30000 });
   // Reset sandbox: the page reloads and starts again on a fresh, empty database
   page.once('dialog', (d) => d.accept());
   await Promise.all([page.waitForEvent('load'), page.getByTestId('compass-reset').click()]);

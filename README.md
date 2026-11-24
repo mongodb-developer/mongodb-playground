@@ -123,8 +123,8 @@ single-operation form (`mode`/`collection`/`query`) still works; see `/llms.txt`
 - **Sample data:** `"datasource": {"sample": "sample_mflix"}` queries an Atlas sample database read-only (cap 1000
   documents). Load it with `atlas clusters sampleData load <cluster>`; use a read-only user via `MONGODB_SAMPLE_URI`.
 - **MongoDB Compass Online usage stats** (when `FEATURE_COMPASS` is on): counts only, in the same events collection and under
-  the same privacy rules (no queries, no documents, no addresses). The proxy records `compass_session_start`,
-  `compass_session` (when it ends: `durMs`, `cmds` = real commands, `errCode` = why it ended: `idle`, `limit` or `closed`,
+  the same privacy rules (no queries, no documents, no addresses). The proxy records `compass_session_start`, `compass_session_resume` (a page refresh picked its session up again),
+  `compass_session` (when it ends: `durMs`, `cmds` = real commands, `errCode` = why it ended: `idle`, `limit`, `reset` or `expired` (nobody came back after a refresh or a closed tab),
   `detail` = refusals by kind: `search`, `limit`, `forbidden`, `unsupported`, `database`, `invalid`) and `compass_busy`
   (no free session slot); the page reports `compass_view` (`mode` `full` or `check`), `compass_reset`, `compass_download` and
   `compass_notes` through `POST /api/v1/events`. Example: `db.events.aggregate([{$match: {type: "compass_session"}}, {$group: {_id: "$errCode", n: {$sum: 1}, avgMs: {$avg: "$durMs"}, cmds: {$sum: "$cmds"}}}])`.

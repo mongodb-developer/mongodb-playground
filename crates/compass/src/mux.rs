@@ -23,6 +23,8 @@ pub struct Header {
     pub v: i32,
     /// The client's port for the stream (client frames: `sp`; server frames: the same number as `dp`).
     pub port: i32,
+    /// The page asked to end the sandbox session for good (the Reset button): `sandbox: {reset: 1}` in the header.
+    pub reset: bool,
 }
 
 fn int(d: &Document, key: &str) -> Option<i32> {
@@ -49,7 +51,13 @@ pub fn parse_frame(data: &[u8]) -> Option<(Header, &[u8])> {
             return None;
         }
     }
-    Some((Header { v, port }, payload))
+    let reset = d.get_document("sandbox").ok().is_some_and(|s| {
+        matches!(
+            s.get("reset"),
+            Some(mongodb::bson::Bson::Boolean(true)) | Some(mongodb::bson::Bson::Int32(1))
+        )
+    });
+    Some((Header { v, port, reset }, payload))
 }
 
 fn header_doc(v: i32, client_port: i32, size: usize, error: Option<&str>) -> Document {
@@ -160,6 +168,18 @@ mod tests {
         let frame = client_frame(7, b"");
         let (h, p) = parse_frame(&frame).unwrap();
         assert_eq!((h.port, p.len()), (7, 0));
+    }
+
+    #[test]
+    fn a_reset_frame_is_recognised() {
+        let mut out = Vec::new();
+        doc! { "v": 1, "sa": "a", "sp": 0, "da": "x", "dp": 0, "sz": 0, "sandbox": { "reset": 1 } }
+            .to_writer(&mut out)
+            .unwrap();
+        let (h, p) = parse_frame(&out).unwrap();
+        assert!(h.reset && p.is_empty());
+        let frame = client_frame(1, b"x");
+        assert!(!parse_frame(&frame).unwrap().0.reset);
     }
 
     #[test]

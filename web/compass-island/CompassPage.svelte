@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: SSPL-1.0 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { bundleAvailable, mountCompass, type CompassHandle } from './compass';
+  import { bundleAvailable, mountCompass, resetSandbox, type CompassHandle } from './compass';
   import { checkProxy, type ProxyStatus } from './proxy';
   import { clock, type SessionTiming } from './wire';
   import type { IslandLimits } from './index';
@@ -48,11 +48,13 @@
     compass?.setDarkMode(dark);
   });
 
-  /** Reset: reloading closes the sandbox connection, which makes the server drop the session's database, and Compass starts again on a fresh, empty one. */
+  /** Reset: tell the server to drop the session's database for good and forget this tab's session, then reload so Compass starts on a fresh, empty one. (A plain refresh keeps the session.) */
   function reset() {
     if (confirm('Reset the sandbox? Everything you created in it is deleted and Compass restarts.')) {
       onEvent('compass_reset');
-      location.reload();
+      resetSandbox();
+      // a moment for the reset to reach the server before the connection is closed by the reload
+      setTimeout(() => location.reload(), 200);
     }
   }
 
@@ -92,7 +94,7 @@
       {#if bundle === false}
         The Compass interface is not built into this deployment; this page only checks the sandbox proxy.
       {:else}
-        A throwaway sandbox database with the playground's limits. Nothing is saved or shareable: closing the tab or resetting deletes it.
+        A throwaway sandbox database with the playground's limits. Nothing is saved or shareable: a refresh keeps your sandbox, but closing the tab or pressing Reset deletes it.
       {/if}
     </p>
   </header>
@@ -161,7 +163,8 @@
         <li>Replies up to 48 MB, 600 commands per minute</li>
         <li>
           A session lasts at most <strong>30 minutes</strong>, and ends after <strong>5 minutes without a command</strong> (Compass's
-          background heartbeats do not count). The countdown is shown above. Its data is deleted when it ends.
+          background heartbeats do not count). The countdown is shown above, and a page refresh keeps the session and its clock. Its data is
+          deleted when it ends.
         </li>
         <li>Everything is public and ephemeral: do not put secrets or personal data in it</li>
       </ul>
@@ -170,8 +173,9 @@
       <ul>
         <li>
           <strong>Saving and sharing.</strong> A sandbox session cannot be saved or shared: there are no share links, and Compass's
-          saved queries and saved aggregations are turned off. Everything is deleted when the session ends, when you reset, or
-          when you close the tab, and it is not carried over to the MongoDB Playground. To keep or share work, use the
+          saved queries and saved aggregations are turned off. A page refresh keeps your sandbox (click the connection again to reconnect), but
+          everything is deleted when the session ends, when you press Reset, or about two minutes after you close the tab, and it is
+          not carried over to the MongoDB Playground. To keep or share work, use the
           <a href="/">MongoDB Playground</a> directly: Share gives a link and Export gives a mongosh script.
         </li>
         <li>
