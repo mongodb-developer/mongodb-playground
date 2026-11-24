@@ -35,10 +35,20 @@ pub use wire::{decode, encode_msg, encode_reply, Request};
 pub const WS_PATH: &str = "/api/v1/compass/ws";
 /// Sessions open at once, so a few browsers cannot use up the cluster.
 pub const MAX_SESSIONS: usize = 20;
-/// A session with no command for this long is closed.
-pub const IDLE_SECS: u64 = 180;
-/// A session lasts at most this long. It stays below the 10 minute sweep so a live database is never swept.
-pub const MAX_SESSION_SECS: u64 = 480;
+/// A session with no real command for this long is closed (Compass's background heartbeats do not count).
+pub const IDLE_SECS: u64 = 300;
+/// A session lasts at most this long. Its database is named `pgc_...`, which the sweep job only drops after an hour.
+pub const MAX_SESSION_SECS: u64 = 1800;
+
+/// Commands a driver sends on its own, all the time, to see whether the server is alive. They do not keep a session open.
+const KEEPALIVE: &[&str] = &[
+    "hello",
+    "isMaster",
+    "ismaster",
+    "ping",
+    "endSessions",
+    "connectionStatus",
+];
 
 pub struct Compass {
     client: Client,
@@ -87,28 +97,53 @@ async fn upgrade(State(c): State<Arc<Compass>>, ws: WebSocketUpgrade) -> Respons
         })
 }
 
-/// Answer the Compass client until it leaves, goes quiet, or the session reaches its time limit; then drop the
-/// session's database. Frames are the tunnel framing in `mux.rs`; the streams inside carry MongoDB wire messages.
+/// Answer the Compass client until it leaves, goes idle, or the session reaches its time limit; then drop the session's
+/// database. Frames are the tunnel framing in `mux.rs`; the streams inside carry MongoDB wire messages. The client is told
+/// the time left (`mux::session_frame`) at the start, after every real command, and when the session ends.
 async fn serve(mut socket: WebSocket, mut session: Session, max_message: usize) {
+    use tokio::time::Instant;
     let mut streams = mux::Streams::new(max_message);
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(MAX_SESSION_SECS);
+    let deadline = Instant::now() + Duration::from_secs(MAX_SESSION_SECS);
+    let mut idle_deadline = Instant::now() + Duration::from_secs(IDLE_SECS);
+    let left = |t: Instant| t.saturating_duration_since(Instant::now()).as_millis() as i64;
+    let ended: &str;
+
+    let hello = mux::session_frame(left(deadline), left(idle_deadline), None);
+    let _ = socket.send(Message::Binary(hello.into())).await;
+
     'session: loop {
-        let wait = Duration::from_secs(IDLE_SECS)
-            .min(deadline.saturating_duration_since(tokio::time::Instant::now()));
+        let until = deadline.min(idle_deadline);
+        let wait = until.saturating_duration_since(Instant::now());
         if wait.is_zero() {
+            ended = if idle_deadline <= deadline {
+                "idle"
+            } else {
+                "limit"
+            };
             break;
         }
         let msg = match tokio::time::timeout(wait, socket.recv()).await {
             Ok(Some(Ok(m))) => m,
-            _ => break,
+            Ok(_) => {
+                ended = "closed";
+                break;
+            }
+            Err(_) => continue, // a deadline passed: the check at the top of the loop ends the session
         };
         let bytes = match msg {
             Message::Binary(b) => b,
-            Message::Close(_) => break,
+            Message::Close(_) => {
+                ended = "closed";
+                break;
+            }
             Message::Ping(_) | Message::Pong(_) => continue,
-            Message::Text(_) => break,
+            Message::Text(_) => {
+                ended = "closed";
+                break;
+            }
         };
         let Some((header, payload)) = mux::parse_frame(&bytes) else {
+            ended = "closed";
             break; // not our framing: nothing sensible to answer on
         };
         if header.v == -1 {
@@ -124,19 +159,27 @@ async fn serve(mut socket: WebSocket, mut session: Session, max_message: usize) 
                 continue;
             }
         };
+        let mut real_command = false;
         for message in messages {
-            let reply = match decode(&message) {
+            let (reply, name) = match decode(&message) {
                 Ok(Request::Msg {
                     request_id,
                     command,
-                }) => encode_msg(request_id, &session.handle(command).await),
+                }) => {
+                    let name = command.keys().next().cloned().unwrap_or_default();
+                    (encode_msg(request_id, &session.handle(command).await), name)
+                }
                 Ok(Request::Query {
                     request_id,
                     db,
                     mut command,
                 }) => {
+                    let name = command.keys().next().cloned().unwrap_or_default();
                     command.insert("$db", db);
-                    encode_reply(request_id, &session.handle(command).await)
+                    (
+                        encode_reply(request_id, &session.handle(command).await),
+                        name,
+                    )
                 }
                 Err(e) => {
                     let _ = socket
@@ -146,14 +189,28 @@ async fn serve(mut socket: WebSocket, mut session: Session, max_message: usize) 
                     continue 'session;
                 }
             };
+            real_command |= !KEEPALIVE.contains(&name.as_str());
             if socket
                 .send(Message::Binary(mux::data_frame(header.port, &reply).into()))
                 .await
                 .is_err()
             {
+                ended = "closed";
                 break 'session;
             }
         }
+        if real_command {
+            idle_deadline = Instant::now() + Duration::from_secs(IDLE_SECS);
+            let tick = mux::session_frame(left(deadline), left(idle_deadline), None);
+            if socket.send(Message::Binary(tick.into())).await.is_err() {
+                ended = "closed";
+                break;
+            }
+        }
+    }
+    if ended != "closed" {
+        let last = mux::session_frame(0, 0, Some(ended));
+        let _ = socket.send(Message::Binary(last.into())).await;
     }
     session.close().await;
     let _ = socket.send(Message::Close(None)).await;

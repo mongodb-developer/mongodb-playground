@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: SSPL-1.0
 import { describe, expect, it } from 'vitest';
-import { decodeFrame, decodeReply, encodeFrame, encodeMsg } from './wire';
+import { clock, decodeFrame, decodeReply, encodeDoc, encodeFrame, encodeMsg, sessionTiming } from './wire';
 
 describe('wire', () => {
   it('encodes an OP_MSG exactly as the proxy expects (header, flags, kind 0, BSON body)', () => {
@@ -70,5 +70,25 @@ describe('wire', () => {
   it('rejects a message whose length does not match', () => {
     const b = new Uint8Array(encodeMsg(1, { ping: 1 }));
     expect(() => decodeReply(b.slice(0, b.length - 1).buffer)).toThrow();
+  });
+
+  it('reads the session countdown the proxy sends, and ignores other frames', () => {
+    const frame = (extra: object) => {
+      const b = encodeDoc({ v: 1, sa: 'localhost', sp: 0, da: 'localhost', dp: 0, sz: 0, ...extra } as never);
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    };
+    const t = sessionTiming(frame({ sandbox: { endsInMs: 90000, idleInMs: 30000 } }), 1000);
+    expect(t).toEqual({ endsAt: 91000, idleAt: 31000, ended: undefined });
+    expect(sessionTiming(frame({ sandbox: { endsInMs: 0, idleInMs: 0, ended: 'idle' } }), 5)?.ended).toBe('idle');
+    expect(sessionTiming(frame({}))).toBeNull();
+    expect(sessionTiming(new ArrayBuffer(2))).toBeNull();
+  });
+
+  it('formats the countdown as m:ss, rounding up and never below zero', () => {
+    expect(clock(1800000)).toBe('30:00');
+    expect(clock(299001)).toBe('5:00');
+    expect(clock(61000)).toBe('1:01');
+    expect(clock(999)).toBe('0:01');
+    expect(clock(-5)).toBe('0:00');
   });
 });

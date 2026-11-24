@@ -14,6 +14,9 @@ export interface ProxyStatus {
   refused: string;
 }
 
+// The page's own check must not be mistaken for the Compass session (compass.ts wraps WebSocket to watch the session).
+const NativeWebSocket = window.WebSocket;
+
 export const wsUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/compass/ws`;
 
 type Doc = { [k: string]: Bsonish };
@@ -21,7 +24,7 @@ type Doc = { [k: string]: Bsonish };
 /** Send each command and resolve with the replies in order. */
 function exchange(url: string, commands: Record<string, string | number>[], timeoutMs: number): Promise<Doc[]> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
+    const ws = new NativeWebSocket(url);
     ws.binaryType = 'arraybuffer';
     const replies = new Map<number, Doc>(); // by stream port (one stream per command)
     const timer = setTimeout(() => {

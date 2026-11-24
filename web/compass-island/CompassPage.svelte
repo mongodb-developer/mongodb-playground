@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: SSPL-1.0 -->
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { bundleAvailable, mountCompass, type CompassHandle } from './compass';
   import { checkProxy, type ProxyStatus } from './proxy';
+  import { clock, type SessionTiming } from './wire';
   import type { IslandLimits } from './index';
 
   let {
@@ -20,6 +21,15 @@
   // starts from the theme at mount time; after that the host page calls setDarkMode()
   let dark = $state(untrack(() => darkMode));
   let compass = $state<CompassHandle | null>(null);
+  /** The countdown the proxy reports for the sandbox session (null until Compass connects). */
+  let timing = $state<SessionTiming | null>(null);
+  let now = $state(Date.now());
+  const tick = setInterval(() => (now = Date.now()), 1000);
+  onDestroy(() => clearInterval(tick));
+  const left = $derived(timing ? Math.max(0, timing.endsAt - now) : 0);
+  const idleLeft = $derived(timing ? Math.max(0, timing.idleAt - now) : 0);
+  const over = $derived(Boolean(timing && (timing.ended || left === 0 || idleLeft === 0)));
+  const why = $derived(timing?.ended === 'idle' || (timing && idleLeft === 0 && left > 0) ? 'idle' : timing?.ended === 'closed' ? 'closed' : 'limit');
 
   /** The host page calls this when the site theme changes. */
   export function setDarkMode(value: boolean) {
@@ -49,7 +59,7 @@
       await Promise.resolve();
       if (gone || !host) return;
       try {
-        const handle = await mountCompass(host, dark);
+        const handle = await mountCompass(host, dark, (t) => (timing = t));
         if (gone) handle.unmount();
         else compass = handle;
       } catch (e) {
@@ -72,6 +82,15 @@
         The Compass interface is not built into this deployment; this page only checks the sandbox proxy.
       {:else}
         A throwaway sandbox database with the playground's limits. Nothing is saved or shareable: closing the tab or resetting deletes it.
+      {/if}
+    </div>
+    <div class="timer" class:warn={!over && (left < 120000 || idleLeft < 60000)} class:over data-testid="compass-timer" aria-live="polite">
+      {#if !timing}
+        Waiting for the sandbox connection… a session lasts 30 minutes, or 5 without a command.
+      {:else if over}
+        Session ended ({why === 'idle' ? 'no commands for 5 minutes' : why === 'closed' ? 'connection closed' : '30 minute limit'}). Reset sandbox to start a new one.
+      {:else}
+        Session ends in <strong>{clock(left)}</strong> · closes after <strong>{clock(idleLeft)}</strong> without a command
       {/if}
     </div>
     {#if downloadUrl}
@@ -115,7 +134,10 @@
           <li>The limits listed at <a href="/api/v1/limits">/api/v1/limits</a></li>
         {/if}
         <li>Replies up to 48 MB, 600 commands per minute</li>
-        <li>A session lasts at most 8 minutes (3 minutes with no activity), and its data is deleted when it ends</li>
+        <li>
+          A session lasts at most <strong>30 minutes</strong>, and ends after <strong>5 minutes without a command</strong> (Compass's
+          background heartbeats do not count). The countdown is shown above. Its data is deleted when it ends.
+        </li>
         <li>Everything is public and ephemeral: do not put secrets or personal data in it</li>
       </ul>
 
@@ -241,6 +263,28 @@
   }
   .download:hover {
     background: color-mix(in srgb, var(--accent, #00684a) 10%, transparent);
+  }
+  .timer {
+    flex-basis: 100%;
+    width: fit-content;
+    font-size: 0.9rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--border, #cbd5e1);
+    border-radius: 8px;
+    color: var(--text, inherit);
+  }
+  .timer.warn {
+    color: #b45309;
+  }
+  :global([data-theme='dark']) .timer.warn {
+    color: #fbbf24;
+  }
+  .timer.over {
+    color: var(--danger, #b91c1c);
+    font-weight: 600;
+  }
+  :global([data-theme='dark']) .timer.over {
+    color: #f87171;
   }
   .reset {
     --reset: var(--danger, #b91c1c);

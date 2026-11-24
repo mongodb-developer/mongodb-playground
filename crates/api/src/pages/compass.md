@@ -26,7 +26,8 @@ For the full experience, with your own databases and every feature, download the
 - {{maxCollections}} collections and {{maxDocs}} documents in each
 - {{maxIndexes}} indexes per collection besides `_id`, {{maxTimeSeconds}} s per operation
 - Replies up to 48 MB, 600 commands per minute
-- A session lasts at most 8 minutes (3 minutes with no activity), and its data is deleted when it ends
+- A session lasts at most **30 minutes**, and ends after **5 minutes without a command** (Compass's background heartbeats do
+  not count); the page shows a countdown. Its data is deleted when it ends
 - Everything is public and ephemeral: do not put secrets or personal data in it
 
 ## Not available here

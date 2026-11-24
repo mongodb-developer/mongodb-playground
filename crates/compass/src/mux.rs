@@ -70,6 +70,23 @@ pub fn data_frame(client_port: i32, payload: &[u8]) -> Vec<u8> {
     out
 }
 
+/// A server-to-client frame about the session itself, not a stream (`dp` 0, which no client stream uses, so Compass ignores
+/// it). The page watches for it to show a countdown: `ends_in` is the time left in the session, `idle_in` the time left
+/// before it is closed for inactivity, and `ended` is set (`"idle"` or `"limit"`) on the last frame.
+pub fn session_frame(ends_in_ms: i64, idle_in_ms: i64, ended: Option<&str>) -> Vec<u8> {
+    let mut header = header_doc(1, 0, 0, None);
+    let mut sandbox = doc! { "endsInMs": ends_in_ms, "idleInMs": idle_in_ms };
+    if let Some(reason) = ended {
+        sandbox.insert("ended", reason);
+    }
+    header.insert("sandbox", sandbox);
+    let mut out = Vec::new();
+    header
+        .to_writer(&mut out)
+        .expect("a BSON document encodes to a Vec");
+    out
+}
+
 /// A server-to-client frame that closes the stream with an error message.
 pub fn error_frame(client_port: i32, message: &str) -> Vec<u8> {
     let mut out = Vec::new();
@@ -164,6 +181,30 @@ mod tests {
         let mut no_port = Vec::new();
         doc! { "v": 1 }.to_writer(&mut no_port).unwrap();
         assert!(parse_frame(&no_port).is_none());
+    }
+
+    #[test]
+    fn a_session_frame_carries_the_countdown_and_is_addressed_to_no_stream() {
+        let f = session_frame(90_000, 30_000, None);
+        let h = Document::from_reader(&f[..]).unwrap();
+        assert_eq!(
+            (h.get_i32("v"), h.get_i32("dp"), h.get_i32("sz")),
+            (Ok(1), Ok(0), Ok(0))
+        );
+        let s = h.get_document("sandbox").unwrap();
+        assert_eq!(
+            (s.get_i64("endsInMs"), s.get_i64("idleInMs")),
+            (Ok(90_000), Ok(30_000))
+        );
+        assert!(s.get_str("ended").is_err());
+        let f = session_frame(0, 0, Some("idle"));
+        let h = Document::from_reader(&f[..]).unwrap();
+        assert_eq!(
+            h.get_document("sandbox").unwrap().get_str("ended"),
+            Ok("idle")
+        );
+        // our own parser accepts it (a header with no payload)
+        assert!(parse_frame(&f).is_some());
     }
 
     #[test]

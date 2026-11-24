@@ -27,15 +27,16 @@ pub struct Session {
     in_window: u32,
 }
 
-/// `pg_<unix seconds in hex>_<random>`: the same shape the runner uses, so `Runner::sweep_stale` also cleans up after a
-/// crash.
+/// `pgc_<unix seconds in hex>_<random>`: like the runner's `pg_` names, but a different prefix, because a session lives up
+/// to 30 minutes and `Runner::sweep_stale` only treats `pgc_` databases as stale after an hour. So the sweep also cleans up
+/// after a crash without ever dropping a live session.
 pub fn new_db_name() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
     format!(
-        "pg_{secs:x}_{}",
+        "pgc_{secs:x}_{}",
         &uuid::Uuid::new_v4().simple().to_string()[..12]
     )
 }
@@ -231,7 +232,7 @@ mod tests {
     fn database_names_have_the_shape_the_sweep_job_parses() {
         let n = new_db_name();
         let hex = n
-            .strip_prefix("pg_")
+            .strip_prefix("pgc_")
             .and_then(|r| r.split('_').next())
             .unwrap();
         assert!(u64::from_str_radix(hex, 16).is_ok(), "{n}");
@@ -240,14 +241,14 @@ mod tests {
 
     #[test]
     fn the_real_database_name_is_replaced_everywhere_in_a_reply() {
-        let real = "pg_6743a1b2_0123456789ab";
+        let real = "pgc_6743a1b2_0123456789ab";
         let reply = doc! {
             "cursor": { "id": 0_i64, "ns": format!("{real}.people"), "firstBatch": [ { "msg": format!("dup key in {real}.people") } ] },
             "list": [ format!("x{real}") ],
             "n": 1,
         };
         let out = rewrite(Bson::Document(reply), real).to_string();
-        assert!(!out.contains("pg_6743"), "{out}");
+        assert!(!out.contains("pgc_6743"), "{out}");
         assert!(out.contains("playground.people") && out.contains("xplayground"));
     }
 }

@@ -546,7 +546,7 @@ mod tests {
             panic!()
         };
         assert_eq!(d.get_array("databases").unwrap().len(), 1);
-        assert!(d.to_string().contains(VISIBLE_DB) && !d.to_string().contains("pg_"));
+        assert!(d.to_string().contains(VISIBLE_DB) && !d.to_string().contains("pgc_"));
     }
 
     #[test]
@@ -624,7 +624,7 @@ mod tests {
 
     #[test]
     fn only_the_playground_database_is_reachable() {
-        for db in ["admin", "local", "config", "pg_1_abc", "other"] {
+        for db in ["admin", "local", "config", "pgc_1_abc", "other"] {
             let r = refused(doc! { "find": "people", "$db": db });
             assert_eq!(r.code_name, "Unauthorized", "{db}");
         }

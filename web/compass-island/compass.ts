@@ -4,6 +4,8 @@
 // The bundle is optional: a deployment that did not build it gets a message instead. Nothing here sends a connection
 // string anywhere: the one saved connection points at a made-up host, because the proxy ignores the address.
 
+import { sessionTiming, type SessionTiming } from './wire';
+
 /** Where the build script puts the bundle (see build-compass-web.sh). */
 export const BASE = '/compass-web';
 
@@ -50,6 +52,35 @@ type Runtime = {
   ReactDOM: { createRoot: (el: HTMLElement) => { render: (e: unknown) => void; unmount: () => void } };
 };
 
+const WS_SUFFIX = '/api/v1/compass/ws';
+
+/** Wrap WebSocket (once) so the page hears the proxy's session countdown on Compass's own connection. */
+function trackSession(onTiming: (t: SessionTiming) => void) {
+  const w = window as unknown as { __compassSessionTracked?: boolean; WebSocket: typeof WebSocket };
+  if (w.__compassSessionTracked) return;
+  w.__compassSessionTracked = true;
+  const Native = w.WebSocket;
+  class Tracked extends Native {
+    constructor(url: string | URL, protocols?: string | string[]) {
+      super(url, protocols);
+      if (!String(url).endsWith(WS_SUFFIX)) return;
+      let ended = false;
+      this.addEventListener('message', (e: MessageEvent) => {
+        if (!(e.data instanceof ArrayBuffer)) return;
+        const t = sessionTiming(e.data);
+        if (t) {
+          ended = Boolean(t.ended);
+          onTiming(t);
+        }
+      });
+      this.addEventListener('close', () => {
+        if (!ended) onTiming({ endsAt: Date.now(), idleAt: Date.now(), ended: 'closed' });
+      });
+    }
+  }
+  w.WebSocket = Tracked;
+}
+
 /** A mounted Compass: switch its theme without restarting it, or remove it. */
 export interface CompassHandle {
   setDarkMode(dark: boolean): void;
@@ -57,7 +88,12 @@ export interface CompassHandle {
 }
 
 /** Mount Compass into `el`. */
-export async function mountCompass(el: HTMLElement, darkMode: boolean): Promise<CompassHandle> {
+export async function mountCompass(
+  el: HTMLElement,
+  darkMode: boolean,
+  onTiming: (t: SessionTiming) => void = () => {},
+): Promise<CompassHandle> {
+  trackSession(onTiming);
   try {
     localStorage.setItem(HISTORY_KEY, connectionHistory());
   } catch {

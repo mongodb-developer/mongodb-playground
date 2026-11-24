@@ -156,7 +156,8 @@ limits.features.compass says whether the web UI shows a /compass page and whethe
 when off). The endpoint is a WebSocket that tunnels MongoDB wire-protocol connections (the framing of the Compass web client) for the
 Compass web UI: a filtering proxy that answers the handshake itself, allows only CRUD, aggregation, indexes and explain on
 one throwaway database called `playground`, applies the same limits and blocked operators as /run, clamps maxTimeMS, and
-drops the database when the session ends (8 minutes at most). The MongoDB connection string never leaves the server.
+drops the database when the session ends (30 minutes at most, or 5 minutes without a real command; the server sends the
+countdown as header-only frames with a "sandbox" field). The MongoDB connection string never leaves the server.
 A session there cannot be saved or shared (no share links, no saved queries; data is dropped when the session ends); use
 POST /api/v1/share and /api/v1/export for that. Atlas Search and Vector Search (search indexes, $search, $vectorSearch) are refused there with a pointer to the playground
 itself, which supports them. There is no MCP tool for it: agents should keep using run_query, explain_query and the REST

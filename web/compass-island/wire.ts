@@ -140,12 +140,42 @@ export function decodeReply(buf: ArrayBuffer): { responseTo: number; doc: { [k: 
 }
 
 /** A server frame: the client port it is for (`dp`), `er` when the stream was closed with an error, and the payload. */
-export function decodeFrame(buf: ArrayBuffer): { port: number; error?: string; payload: ArrayBuffer } {
+export function decodeFrame(buf: ArrayBuffer): { port: number; error?: string; payload: ArrayBuffer; header: { [k: string]: Bsonish } } {
   const v = new DataView(buf);
   const [header, end] = readDoc(v, 0);
   return {
+    header,
     port: Number(header.dp),
     error: header.v === -1 ? String(header.er ?? 'stream closed') : undefined,
     payload: buf.slice(end),
   };
+}
+
+/** The countdown the proxy sends about the session (see crates/compass/src/mux.rs `session_frame`), or null for other frames. */
+export interface SessionTiming {
+  /** When the session ends, as a `Date.now()` value. */
+  endsAt: number;
+  /** When it is closed for inactivity unless a command arrives. */
+  idleAt: number;
+  /** Set on the last frame: "idle" or "limit" (the proxy ended it) or "closed" (the connection dropped). */
+  ended?: string;
+}
+
+export function sessionTiming(buf: ArrayBuffer, now = Date.now()): SessionTiming | null {
+  let header: { [k: string]: Bsonish };
+  try {
+    header = decodeFrame(buf).header;
+  } catch {
+    return null;
+  }
+  const s = header.sandbox;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  const ended = typeof s.ended === 'string' ? s.ended : undefined;
+  return { endsAt: now + Number(s.endsInMs), idleAt: now + Number(s.idleInMs), ended };
+}
+
+/** m:ss for a number of milliseconds. */
+export function clock(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
