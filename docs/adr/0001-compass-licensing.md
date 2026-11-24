@@ -1,6 +1,6 @@
 # ADR 0001: MongoDB Compass Online and licensing
 
-Status: accepted for the flagged, work-in-progress feature; **open** for enabling it in production. Not legal advice.
+Status: accepted for the flagged, limited-version feature; **open** for enabling it in production. Not legal advice.
 
 ## Context
 

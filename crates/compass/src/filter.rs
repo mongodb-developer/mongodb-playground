@@ -126,8 +126,22 @@ const SEARCH_STAGES: &[&str] = &[
 
 const FIND_REFUSED: &[&str] = &["tailable", "awaitData", "oplogReplay", "noCursorTimeout"];
 
+/// Commands a driver sends on its own, all the time, to see whether the server is alive. They do not keep a session open
+/// and are not counted as use.
+pub const KEEPALIVE: &[&str] = &[
+    "hello",
+    "isMaster",
+    "ismaster",
+    "ping",
+    "endSessions",
+    "connectionStatus",
+];
+
 #[derive(Debug, PartialEq)]
 pub struct Rejection {
+    /// What kind of refusal this is, for the usage counts: `search`, `limit`, `forbidden`, `unsupported`, `database`,
+    /// `invalid` or `unavailable`. Never anything the user typed.
+    pub category: &'static str,
     pub code: i32,
     pub code_name: &'static str,
     pub message: String,
@@ -142,6 +156,7 @@ impl Rejection {
         hint: impl Into<String>,
     ) -> Self {
         Self {
+            category: "unsupported",
             code,
             code_name,
             message: message.into(),
@@ -149,29 +164,45 @@ impl Rejection {
         }
     }
     pub fn bad(message: impl Into<String>) -> Self {
-        Self::new(
-            2,
-            "BadValue",
-            message,
-            "Check the command against the playground limits at GET /api/v1/limits.",
-        )
+        Self {
+            category: "invalid",
+            ..Self::new(
+                2,
+                "BadValue",
+                message,
+                "Check the command against the playground limits at GET /api/v1/limits.",
+            )
+        }
     }
     pub fn limit(message: impl Into<String>) -> Self {
-        Self::new(
-            8000,
-            "PlaygroundLimit",
-            message,
-            "Limits are at GET /api/v1/limits. Remove data or indexes, or start a new session.",
-        )
+        Self {
+            category: "limit",
+            ..Self::new(
+                8000,
+                "PlaygroundLimit",
+                message,
+                "Limits are at GET /api/v1/limits. Remove data or indexes, or start a new session.",
+            )
+        }
     }
     /// Atlas Search and Vector Search are a playground feature, not a Compass one.
     pub fn search_unavailable() -> Self {
-        Self::new(
+        Self {
+            category: "search",
+            ..Self::new(
             13,
             "Unauthorized",
             "Atlas Search and Vector Search are not available in MongoDB Compass Online.",
             "Try them in the MongoDB Playground directly (the home page, /): it supports Atlas Search and Vector Search indexes and queries.",
         )
+        }
+    }
+    /// Like `denied`, with a more specific category for the usage counts.
+    fn denied_in(category: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            category,
+            ..Self::denied(message)
+        }
     }
     fn denied(message: impl Into<String>) -> Self {
         Self::new(
@@ -182,12 +213,15 @@ impl Rejection {
         )
     }
     pub fn unavailable() -> Self {
-        Self::new(
-            6,
-            "HostUnreachable",
-            "the database is temporarily unavailable",
-            "Retry in a few seconds.",
-        )
+        Self {
+            category: "unavailable",
+            ..Self::new(
+                6,
+                "HostUnreachable",
+                "the database is temporarily unavailable",
+                "Retry in a few seconds.",
+            )
+        }
     }
     /// The error reply a driver understands.
     pub fn to_reply(&self) -> Document {
@@ -197,7 +231,7 @@ impl Rejection {
 
 fn from_core(e: PlaygroundError) -> Rejection {
     match e {
-        PlaygroundError::Forbidden(m) => Rejection::denied(m),
+        PlaygroundError::Forbidden(m) => Rejection::denied_in("forbidden", m),
         other => Rejection::bad(other.to_string()),
     }
 }
@@ -283,7 +317,7 @@ impl Filter {
             Target::Admin
         } else {
             if db != VISIBLE_DB {
-                return Err(Rejection::denied(format!(
+                return Err(Rejection::denied_in("database", format!(
                     "database `{db}` is not available; MongoDB Compass Online has one database, `{VISIBLE_DB}`"
                 )));
             }

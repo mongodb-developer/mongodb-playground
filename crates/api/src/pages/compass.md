@@ -1,13 +1,13 @@
 ---
-title: MongoDB Compass Online (work in progress) | MongoDB Playground
-description: Work in progress: MongoDB Compass in the browser, running against the playground sandbox.
+title: MongoDB Compass Online (limited) | MongoDB Playground
+description: Limited version: MongoDB Compass in the browser, running against the playground sandbox.
 ---
 
 # MongoDB Compass Online
 
-**Work in progress.** MongoDB Compass, running in the page against a throwaway sandbox database, through a filtering proxy
+**Limited version.** MongoDB Compass, running in the page against a throwaway sandbox database, through a filtering proxy
 (`GET /api/v1/compass/ws`, a WebSocket that tunnels MongoDB wire-protocol connections). The interface is only present when
-the deployment was built with it; what it does may change. It is shown only when the deployment turns the feature on
+the deployment was built with it. It is shown only when the deployment turns the feature on
 (`limits.features.compass`). Agents: there is no MCP tool for it; use `run_query` and the REST API. A **Reset sandbox**
 button on the page deletes everything created in the sandbox and starts again.
 
@@ -42,6 +42,12 @@ For the full experience, with your own databases and every feature, download the
 - Other connections or databases: there is one fixed connection and one database
 - `$where`, `$function`, `$out`, `$merge`, admin commands, cross-database references and transactions
 - Views, capped and time-series collections, change streams, and storage statistics (shown as N/A)
+
+## Usage counts
+
+Anonymous counts are kept to see how this is used: how long a session lasted, how many commands it ran, why it ended and how
+many were refused (by kind), plus page views, resets and clicks on the notes and the desktop app link. Never your documents,
+queries or connection details.
 
 ## How the connection works
 

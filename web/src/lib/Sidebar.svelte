@@ -27,7 +27,7 @@
   <ul>
     <li><a href="/" class:on={active('/')} aria-current={active('/') ? 'page' : undefined}>{@render icon(icons.play)}Playground</a></li>
     {#if site.limits?.features.compass}
-      <li><a href="/compass" class:on={active('/compass')} aria-current={active('/compass') ? 'page' : undefined}>{@render icon(icons.compass)}MongoDB Compass Online <span class="wipbadge">WIP</span></a></li>
+      <li><a href="/compass" class:on={active('/compass')} aria-current={active('/compass') ? 'page' : undefined}>{@render icon(icons.compass)}MongoDB Compass Online <span class="wipbadge">LIMITED</span></a></li>
     {/if}
   </ul>
 

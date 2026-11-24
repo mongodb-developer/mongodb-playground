@@ -27,8 +27,8 @@ const PAGES_PATHS: Record<string, true> = { '': true, '/docs/quickstart': true, 
 
 export const PAGES: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/compass': {
-    title: 'MongoDB Compass Online (work in progress) | MongoDB Playground',
-    description: 'Work in progress: MongoDB Compass in the browser, running against the playground sandbox.',
+    title: 'MongoDB Compass Online (limited) | MongoDB Playground',
+    description: 'Limited version: MongoDB Compass in the browser, running against the playground sandbox.',
     noindex: true,
   },
   '/': {

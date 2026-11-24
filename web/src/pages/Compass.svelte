@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { sendEvent } from '../lib/api';
   import { mongodbUrl, site } from '../lib/site.svelte';
   import { isDark } from '../lib/ui.svelte';
 
@@ -15,6 +16,8 @@
       handle = m.mount(host, {
         limits: site.limits,
         darkMode: isDark(),
+        // anonymous usage counts through the app's own event endpoint (type and a short label only)
+        onEvent: (type, extra) => sendEvent(type, extra),
         // the free desktop app, with the project's UTM parameters (the island must not build mongodb.com links itself)
         downloadUrl: mongodbUrl('https://www.mongodb.com/try/download/compass'),
       });

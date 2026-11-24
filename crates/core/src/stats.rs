@@ -28,6 +28,11 @@ pub const UI_EVENT_TYPES: &[&str] = &[
     "datasource_change",
     "tab_change",
     "copy_link",
+    // MongoDB Compass Online (the page reports these; the proxy records `compass_session_start` and `compass_session`)
+    "compass_view",
+    "compass_reset",
+    "compass_download",
+    "compass_notes",
 ];
 
 #[derive(Debug, Clone, Default)]
@@ -45,6 +50,10 @@ pub struct Event {
     pub rows: Option<i64>,
     pub share_id: Option<String>,
     pub example_id: Option<String>,
+    /// Real commands run in a MongoDB Compass Online session (heartbeats excluded).
+    pub cmds: Option<i64>,
+    /// Small counters (numbers only, no text from users), for example refusals by kind in a Compass session.
+    pub detail: Option<Document>,
     pub session_id: Option<String>,
     pub ip_hash: Option<String>,
     pub country: Option<String>,
@@ -72,6 +81,8 @@ impl Event {
         put("rows", self.rows.map(Bson::Int64));
         put("shareId", self.share_id.clone().map(Bson::String));
         put("exampleId", self.example_id.clone().map(Bson::String));
+        put("cmds", self.cmds.map(Bson::Int64));
+        put("detail", self.detail.clone().map(Bson::Document));
         put("sessionId", self.session_id.clone().map(Bson::String));
         put("ipHash", self.ip_hash.clone().map(Bson::String));
         put("country", self.country.clone().map(Bson::String));
@@ -271,11 +282,38 @@ mod tests {
             "rows",
             "shareId",
             "exampleId",
+            "cmds",
+            "detail",
             "sessionId",
             "ipHash",
             "country",
         ];
         assert!(d.keys().all(|k| allowed.contains(&k.as_str())));
+    }
+
+    #[test]
+    fn compass_sessions_carry_counts_only() {
+        let e = Event {
+            kind: "compass_session".into(),
+            client: "web".into(),
+            dur_ms: Some(61_000),
+            ok: true,
+            err_code: Some("idle".into()),
+            cmds: Some(14),
+            detail: Some(doc! { "search": 2_i64, "limit": 1_i64 }),
+            ..Default::default()
+        };
+        let d = e.to_document("prod");
+        assert_eq!(d.get_i64("cmds"), Ok(14));
+        let detail = d.get_document("detail").unwrap();
+        assert!(
+            detail.values().all(|v| matches!(v, Bson::Int64(_))),
+            "counters only"
+        );
+        assert!(
+            UI_EVENT_TYPES.contains(&"compass_view")
+                && !UI_EVENT_TYPES.contains(&"compass_session")
+        );
     }
 
     #[test]

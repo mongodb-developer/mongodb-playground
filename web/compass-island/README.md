@@ -1,6 +1,6 @@
 # compass-island
 
-> **Work in progress.** Behind the `FEATURE_COMPASS` flag. The Compass interface is built from upstream on demand, never committed.
+> **A limited version.** Behind the `FEATURE_COMPASS` flag. The Compass interface is built from upstream on demand, never committed.
 
 This directory and `crates/compass` (the server half) hold **all** the code for MongoDB Compass Online, and it is **SSPL-1.0**. Everything
 else in the repository is Apache-2.0.

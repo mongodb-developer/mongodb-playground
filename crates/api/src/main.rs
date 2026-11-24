@@ -34,8 +34,7 @@ use tracing_subscriber::EnvFilter;
 pub(crate) struct Features {
     /// Query Atlas's sample datasets read-only (`FEATURE_SAMPLE_DATA=1`).
     pub sample_data: bool,
-    /// Show the work-in-progress MongoDB Compass Online page (`FEATURE_COMPASS=1`). Placeholder only: no
-    /// endpoint connects a browser to MongoDB yet.
+    /// Show the limited MongoDB Compass Online page and serve its WebSocket proxy (`FEATURE_COMPASS=1`).
     pub compass: bool,
 }
 
@@ -225,16 +224,21 @@ async fn main() {
         }
     });
 
-    // MongoDB Compass Online (work in progress): the filtering WebSocket proxy exists only while FEATURE_COMPASS is on. It uses
+    // MongoDB Compass Online (a limited version): the filtering WebSocket proxy exists only while FEATURE_COMPASS is on. It uses
     // its own database user when MONGODB_COMPASS_URI is set; the URI is never sent to a client.
     let compass = if state.features.compass {
         let client = match env("MONGODB_COMPASS_URI") {
             Some(u) => make_client(&u).await.expect("invalid MONGODB_COMPASS_URI"),
             None => state.runner.client().clone(),
         };
+        // Usage stats for sessions use the same request context (client kind, rotating session id, salted address hash,
+        // country) as every other event: counts and metadata only.
+        let for_events = state.clone();
         Some(playground_compass::Compass::new(
             client,
             state.runner.limits().clone(),
+            state.stats.clone(),
+            std::sync::Arc::new(move |headers| ctx(&for_events, headers, false).event("")),
         ))
     } else {
         None

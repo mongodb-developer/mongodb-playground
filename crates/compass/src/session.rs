@@ -14,7 +14,9 @@ use mongodb::{
 };
 use playground_core::Limits;
 
-use crate::filter::{Action, Filter, Plan, Rejection, Target, MAX_REPLY_BYTES, VISIBLE_DB};
+use crate::filter::{
+    Action, Filter, Plan, Rejection, Target, KEEPALIVE, MAX_REPLY_BYTES, VISIBLE_DB,
+};
 
 /// Commands a session may run per minute (Compass is chatty on its own; this only stops a loop).
 pub const COMMANDS_PER_MINUTE: u32 = 600;
@@ -25,6 +27,9 @@ pub struct Session {
     real_db: String,
     window_start: Instant,
     in_window: u32,
+    /// Usage counts for the stats (numbers only): real commands run, and commands refused by kind.
+    cmds: i64,
+    refused: std::collections::BTreeMap<&'static str, i64>,
 }
 
 /// `pgc_<unix seconds in hex>_<random>`: like the runner's `pg_` names, but a different prefix, because a session lives up
@@ -53,7 +58,14 @@ impl Session {
             real_db,
             window_start: Instant::now(),
             in_window: 0,
+            cmds: 0,
+            refused: std::collections::BTreeMap::new(),
         }
+    }
+
+    /// Real commands run so far (the driver's heartbeats are not counted) and refusals by kind, for the usage stats.
+    pub fn usage(&self) -> (i64, &std::collections::BTreeMap<&'static str, i64>) {
+        (self.cmds, &self.refused)
     }
 
     pub fn real_db(&self) -> &str {
@@ -73,9 +85,19 @@ impl Session {
 
     /// The reply for one command. Never returns an error: a refusal or a failure is an `ok: 0` document.
     pub async fn handle(&mut self, cmd: Document) -> Document {
+        if cmd
+            .keys()
+            .next()
+            .is_some_and(|k| !KEEPALIVE.contains(&k.as_str()))
+        {
+            self.cmds += 1;
+        }
         let reply = match self.run(cmd).await {
             Ok(d) => d,
-            Err(r) => r.to_reply(),
+            Err(r) => {
+                *self.refused.entry(r.category).or_default() += 1;
+                r.to_reply()
+            }
         };
         self.hide_real_name(reply)
     }
@@ -237,6 +259,37 @@ mod tests {
             .unwrap();
         assert!(u64::from_str_radix(hex, 16).is_ok(), "{n}");
         assert_ne!(n, new_db_name());
+    }
+
+    #[tokio::test]
+    async fn usage_counts_real_commands_and_refusals_by_kind() {
+        // never connects: every command below is answered or refused before it would reach the database
+        let client = Client::with_uri_str("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=100")
+            .await
+            .unwrap();
+        let mut s = Session::new(client, Limits::default());
+        s.handle(doc! { "hello": 1, "$db": "admin" }).await; // heartbeats: not counted
+        s.handle(doc! { "ping": 1, "$db": "admin" }).await;
+        s.handle(doc! { "find": "p", "filter": { "$where": "1" }, "$db": VISIBLE_DB })
+            .await;
+        s.handle(doc! { "dropDatabase": 1, "$db": VISIBLE_DB })
+            .await;
+        s.handle(doc! { "aggregate": "p", "pipeline": [ { "$search": {} } ], "cursor": {}, "$db": VISIBLE_DB })
+            .await;
+        s.handle(doc! { "find": "p", "$db": "admin" }).await;
+        s.handle(doc! { "listDatabases": 1, "$db": "admin" }).await; // a real command, answered locally
+        let (cmds, refused) = s.usage();
+        assert_eq!(cmds, 5);
+        let counts: Vec<_> = refused.iter().map(|(k, n)| (*k, *n)).collect();
+        assert_eq!(
+            counts,
+            vec![
+                ("database", 1),
+                ("forbidden", 1),
+                ("search", 1),
+                ("unsupported", 1)
+            ]
+        );
     }
 
     #[test]

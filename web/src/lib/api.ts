@@ -120,7 +120,8 @@ export function sessionId(): string {
 /** Fire-and-forget usage event (metadata only, never the editor contents). */
 export function sendEvent(type: string, extra: Record<string, string> = {}): void {
   if (isDesktop) return; // the desktop app sends nothing anywhere
-  fetch('/api/v1/events', { method: 'POST', headers: headers(), body: JSON.stringify({ type, ...extra }) }).catch(() => {});
+  // keepalive: an event sent just before a page reload (the Compass Reset button) still gets through
+  fetch('/api/v1/events', { method: 'POST', headers: headers(), body: JSON.stringify({ type, ...extra }), keepalive: true }).catch(() => {});
 }
 
 export async function share(body: ScriptBody): Promise<{ id: string; url: string }> {

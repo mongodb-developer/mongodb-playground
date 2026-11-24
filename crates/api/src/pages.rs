@@ -53,7 +53,7 @@ pub struct PageCtx {
     vars: Vec<(&'static str, String)>,
     signal: String,
     guide: Value,
-    /// `FEATURE_COMPASS`: whether the work-in-progress Compass page exists.
+    /// `FEATURE_COMPASS`: whether the limited MongoDB Compass Online page exists.
     compass: bool,
 }
 
@@ -428,7 +428,7 @@ pub async fn negotiate(State(ctx): State<Arc<PageCtx>>, req: Request, next: Next
             return res;
         }
     }
-    // The work-in-progress page is not prerendered (it is noindex); the app shell is served as is.
+    // The MongoDB Compass Online page is not prerendered (it is noindex); the app shell is served as is.
     if page == COMPASS_PAGE {
         return next.run(req).await;
     }
@@ -744,13 +744,13 @@ mod tests {
             assert_eq!(body, "<html>app shell</html>", "{path}");
             assert!(!p.headers.contains_key(header::LINK), "{path}");
         }
-        // on: Markdown for agents, WIP stated, no connection string
+        // on: Markdown for agents, the limited version stated, no connection string
         let (p, body) = call_with(true, "/compass.md", None).await;
         assert_eq!(
             p.headers[header::CONTENT_TYPE],
             "text/markdown; charset=utf-8"
         );
-        assert!(body.contains("# MongoDB Compass Online") && body.contains("Work in progress"));
+        assert!(body.contains("# MongoDB Compass Online") && body.contains("Limited version"));
         assert!(!body.contains("mongodb://") && !body.contains("mongodb+srv://"));
         // the link to the free desktop app carries the UTM parameters
         assert!(body.contains("https://www.mongodb.com/try/download/compass?utm_campaign=devrel"));

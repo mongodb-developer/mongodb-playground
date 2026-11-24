@@ -10,7 +10,13 @@
     limits = null,
     darkMode = false,
     downloadUrl = '',
-  }: { limits?: IslandLimits | null; darkMode?: boolean; downloadUrl?: string } = $props();
+    onEvent = () => {},
+  }: {
+    limits?: IslandLimits | null;
+    darkMode?: boolean;
+    downloadUrl?: string;
+    onEvent?: (type: string, extra?: Record<string, string>) => void;
+  } = $props();
 
   let status = $state<ProxyStatus | null>(null);
   let failure = $state('');
@@ -44,7 +50,10 @@
 
   /** Reset: reloading closes the sandbox connection, which makes the server drop the session's database, and Compass starts again on a fresh, empty one. */
   function reset() {
-    if (confirm('Reset the sandbox? Everything you created in it is deleted and Compass restarts.')) location.reload();
+    if (confirm('Reset the sandbox? Everything you created in it is deleted and Compass restarts.')) {
+      onEvent('compass_reset');
+      location.reload();
+    }
   }
 
   onMount(() => {
@@ -55,6 +64,7 @@
     );
     bundleAvailable().then(async (has) => {
       bundle = has;
+      onEvent('compass_view', { mode: has ? 'full' : 'check' });
       if (!has) return;
       // wait for the container to exist
       await Promise.resolve();
@@ -77,14 +87,14 @@
 <div class="shell">
   <header class="bar">
     <h1>MongoDB Compass Online</h1>
-    <div class="wip" role="alert">
-      <strong>Work in progress.</strong>
+    <p class="limited" data-testid="compass-limited">
+      <strong>Limited version.</strong>
       {#if bundle === false}
         The Compass interface is not built into this deployment; this page only checks the sandbox proxy.
       {:else}
         A throwaway sandbox database with the playground's limits. Nothing is saved or shareable: closing the tab or resetting deletes it.
       {/if}
-    </div>
+    </p>
   </header>
 
   <div class="toolbar">
@@ -93,12 +103,15 @@
       type="button"
       aria-expanded={notesOpen}
       aria-controls="compass-notes"
-      onclick={() => (notesOpen = !notesOpen)}
+      onclick={() => {
+        notesOpen = !notesOpen;
+        if (notesOpen) onEvent('compass_notes');
+      }}
     >
       {notesOpen ? '▾' : '▸'} What is available, limits and how it works
     </button>
     {#if downloadUrl}
-      <a class="download" href={downloadUrl} target="_blank" rel="noopener" data-testid="compass-download">
+      <a class="download" href={downloadUrl} target="_blank" rel="noopener" data-testid="compass-download" onclick={() => onEvent('compass_download')}>
         Get the free desktop app ↗
       </a>
     {/if}
@@ -125,7 +138,7 @@
       {#if downloadUrl}
         <p>
           For the full experience, with your own databases and every feature,
-          <a href={downloadUrl} target="_blank" rel="noopener">download the free MongoDB Compass desktop app ↗</a>.
+          <a href={downloadUrl} target="_blank" rel="noopener" onclick={() => onEvent('compass_download')}>download the free MongoDB Compass desktop app ↗</a>.
         </p>
       {/if}
 
@@ -170,6 +183,13 @@
         <li><code>$where</code>, <code>$function</code>, <code>$out</code>, <code>$merge</code>, admin commands, cross-database references and transactions</li>
         <li>Views, capped and time-series collections, change streams, and storage statistics (shown as N/A)</li>
       </ul>
+
+      <h2>Usage counts</h2>
+      <p>
+        Anonymous counts are kept to see how this is used: how long a session lasted, how many commands it ran, why it ended and
+        how many were refused (by kind), plus page views, resets and clicks on the notes and the desktop app link. Never your
+        documents, queries or connection details.
+      </p>
 
       <h2>How the connection works</h2>
       <p>
@@ -233,12 +253,13 @@
     margin: 0.75rem 0 0.25rem;
     font-size: 1rem;
   }
-  .wip {
-    border: 1px solid var(--warn, #b45309);
-    background: color-mix(in srgb, var(--warn, #f59e0b) 14%, transparent);
-    border-radius: 8px;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.85rem;
+  .limited {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted, #64748b);
+  }
+  .limited strong {
+    color: var(--text, inherit);
   }
   .toolbar {
     display: flex;
