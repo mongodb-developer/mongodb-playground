@@ -302,7 +302,10 @@ async fn main() {
             ServeDir::new(&web_dir).fallback(ServeFile::new(format!("{web_dir}/index.html")));
         app.fallback_service(
             tower::ServiceBuilder::new()
-                .layer(axum::middleware::from_fn(static_cache))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.features.compass,
+                    static_cache,
+                ))
                 .service(files),
         )
     } else {
@@ -715,8 +718,9 @@ worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; frame-ance
 form-action 'self'; object-src 'none'";
 
 /// Paths the web app renders as pages (keep in step with `routes` in web/src/lib/ui.svelte.ts): the home page, the
-/// docs, About, shared playgrounds (`/p/<id>`) and the HTML file itself. Anything else is "page not found".
-fn is_spa_route(path: &str) -> bool {
+/// docs, About, shared playgrounds (`/p/<id>`) and the HTML file itself, plus `/compass` while MongoDB Compass Online is
+/// switched on (`FEATURE_COMPASS`). Anything else is "page not found".
+fn is_spa_route(path: &str, compass: bool) -> bool {
     const PAGES: [&str; 6] = [
         "/",
         "/docs/quickstart",
@@ -726,13 +730,18 @@ fn is_spa_route(path: &str) -> bool {
         "/about",
     ];
     PAGES.contains(&path)
+        || (compass && path == "/compass")
         || path == "/index.html"
         || path
             .strip_prefix("/p/")
             .is_some_and(playground_core::is_valid_id)
 }
 
-async fn static_cache(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+async fn static_cache(
+    State(compass): State<bool>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
     let path = req.uri().path().to_string();
     let mut res = next.run(req).await;
     // Unknown paths fall back to the app's HTML so it can say "Page not found". Say it in the status too (404, not 200):
@@ -742,7 +751,7 @@ async fn static_cache(req: axum::extract::Request, next: axum::middleware::Next)
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("text/html"));
-    if res.status() == StatusCode::OK && is_html && !is_spa_route(&path) {
+    if res.status() == StatusCode::OK && is_html && !is_spa_route(&path, compass) {
         *res.status_mut() = StatusCode::NOT_FOUND;
     }
     if res.status().is_success() && !res.headers().contains_key(header::CACHE_CONTROL) {
@@ -1027,7 +1036,7 @@ mod cache_tests {
             "/p/8f14e45f-ceea-467f-a8d4-5c1f0b7e2a11",
             "/index.html",
         ] {
-            assert!(is_spa_route(ok), "{ok}");
+            assert!(is_spa_route(ok, false), "{ok}");
         }
         for bad in [
             "/no/such/page",
@@ -1039,8 +1048,16 @@ mod cache_tests {
             "/p/a b",
             "/p/../etc/passwd",
         ] {
-            assert!(!is_spa_route(bad), "{bad}");
+            assert!(!is_spa_route(bad, false), "{bad}");
         }
+    }
+
+    #[test]
+    fn compass_is_a_page_only_while_the_flag_is_on() {
+        assert!(is_spa_route("/compass", true));
+        assert!(!is_spa_route("/compass", false));
+        assert!(!is_spa_route("/compass/", true));
+        assert!(!is_spa_route("/compass/x", true));
     }
 
     #[test]

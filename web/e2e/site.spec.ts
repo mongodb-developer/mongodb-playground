@@ -128,12 +128,15 @@ test('MongoDB Compass Online page follows the FEATURE_COMPASS flag and says it i
   await page.goto('/');
   if (!on) {
     await expect(nav.getByRole('link', { name: /Compass/ })).toHaveCount(0);
-    await page.goto('/compass');
+    const res = await page.goto('/compass');
+    expect(res?.status()).toBe(404); // not a page of the site while the flag is off
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     // the proxy endpoint does not exist either
     expect((await request.get('/api/v1/compass/ws')).status()).toBe(404);
     return;
   }
+  // a real page while the flag is on (the server's list of known pages includes it), also on a direct load or a refresh
+  expect((await request.get('/compass')).status()).toBe(200);
   await nav.getByRole('link', { name: /Compass/ }).click();
   await expect(page).toHaveURL(/\/compass$/);
   await expect(page).toHaveTitle(/MongoDB Compass Online/);
