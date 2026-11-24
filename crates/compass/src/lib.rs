@@ -61,6 +61,28 @@ pub const IDLE_SECS: u64 = 300;
 pub const MAX_SESSION_SECS: u64 = 1800;
 /// After the connection drops (a page refresh, a network blip) the session waits this long for its page to come back.
 pub const GRACE_SECS: u64 = 120;
+/// The three clocks of a sandbox session. The defaults are the constants above; the API can shorten them (for tests, with
+/// `COMPASS_IDLE_SECS`, `COMPASS_MAX_SESSION_SECS` and `COMPASS_GRACE_SECS`) so expiry can be exercised in seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Timers {
+    /// Closed after this long with no real command.
+    pub idle: Duration,
+    /// Closed this long after it started, whatever happens.
+    pub max: Duration,
+    /// How long a dropped connection's session waits for its page to come back.
+    pub grace: Duration,
+}
+
+impl Default for Timers {
+    fn default() -> Self {
+        Self {
+            idle: Duration::from_secs(IDLE_SECS),
+            max: Duration::from_secs(MAX_SESSION_SECS),
+            grace: Duration::from_secs(GRACE_SECS),
+        }
+    }
+}
+
 /// Sessions waiting for their page at once; past this a dropped connection ends its session straight away.
 pub const MAX_PARKED: usize = 100;
 
@@ -76,17 +98,20 @@ struct Live {
     idle_deadline: Instant,
     /// From the first connection's request (client kind, rotating id, salted hash, country).
     base: Event,
+    /// How long a real command keeps the session open.
+    idle: Duration,
 }
 
 impl Live {
-    fn new(client: Client, limits: Limits, base: Event) -> Self {
+    fn new(client: Client, limits: Limits, base: Event, timers: Timers) -> Self {
         let now = Instant::now();
         Self {
             session: Session::new(client, limits),
             started: now,
-            deadline: now + Duration::from_secs(MAX_SESSION_SECS),
-            idle_deadline: now + Duration::from_secs(IDLE_SECS),
+            deadline: now + timers.max,
+            idle_deadline: now + timers.idle,
             base,
+            idle: timers.idle,
         }
     }
 
@@ -112,19 +137,27 @@ pub struct Compass {
     slots: Arc<Semaphore>,
     stats: Stats,
     base: EventBase,
+    timers: Timers,
     sessions: Mutex<HashMap<String, Slot>>,
     generation: AtomicU64,
 }
 
 impl Compass {
     /// `client` should use a database user of its own (`MONGODB_COMPASS_URI`); it is never exposed to browsers.
-    pub fn new(client: Client, limits: Limits, stats: Stats, base: EventBase) -> Arc<Self> {
+    pub fn new(
+        client: Client,
+        limits: Limits,
+        stats: Stats,
+        base: EventBase,
+        timers: Timers,
+    ) -> Arc<Self> {
         Arc::new(Self {
             client,
             limits,
             slots: Arc::new(Semaphore::new(MAX_SESSIONS)),
             stats,
             base,
+            timers,
             sessions: Mutex::new(HashMap::new()),
             generation: AtomicU64::new(0),
         })
@@ -178,7 +211,7 @@ impl Compass {
             .insert(token.clone(), Slot::Parked { live, generation });
         let c = self.clone();
         tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(GRACE_SECS)).await;
+            tokio::time::sleep(c.timers.grace).await;
             let live = {
                 let mut map = c.sessions.lock().unwrap();
                 match map.get(&token) {
@@ -297,7 +330,12 @@ async fn upgrade(
                             ..base.clone()
                         });
                     }
-                    Box::new(Live::new(c.client.clone(), c.limits.clone(), base))
+                    Box::new(Live::new(
+                        c.client.clone(),
+                        c.limits.clone(),
+                        base,
+                        c.timers,
+                    ))
                 }
             };
             // A connection with no token is never taken over, but its kick channel must stay open: a dropped sender makes
@@ -450,7 +488,7 @@ async fn serve(
             }
         }
         if real_command {
-            live.idle_deadline = Instant::now() + Duration::from_secs(IDLE_SECS);
+            live.idle_deadline = Instant::now() + live.idle;
             let tick = mux::session_frame(left(live.deadline), left(live.idle_deadline), None);
             if socket.send(Message::Binary(tick.into())).await.is_err() {
                 ended = "closed";
@@ -482,6 +520,15 @@ mod tests {
         drop(tx);
         // this is what the bug looked like: a dropped sender makes the receiver ready (so `serve` saw a "kick")
         assert_eq!(rx.try_recv(), Err(TryRecvError::Closed));
+    }
+
+    #[test]
+    fn the_default_clocks_are_five_minutes_idle_thirty_in_all_and_two_to_come_back() {
+        let t = Timers::default();
+        assert_eq!(
+            (t.idle.as_secs(), t.max.as_secs(), t.grace.as_secs()),
+            (300, 1800, 120)
+        );
     }
 
     #[test]

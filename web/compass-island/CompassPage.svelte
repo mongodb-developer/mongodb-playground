@@ -139,7 +139,7 @@
       {#if !timing}
         Connecting to the sandbox…
       {:else if over}
-        Session ended ({why === 'idle' ? 'idle for 5 minutes' : why === 'closed' ? 'connection closed' : '30 minute limit'}): reset to start a new one
+        Session ended ({why === 'idle' ? 'idle too long' : why === 'closed' ? 'connection closed' : 'time limit reached'}): reset to start a new one
       {:else}
         Ends in <strong>{clock(left)}</strong> · idle limit <strong>{clock(idleLeft)}</strong>
       {/if}

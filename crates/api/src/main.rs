@@ -239,6 +239,22 @@ async fn main() {
             state.runner.limits().clone(),
             state.stats.clone(),
             std::sync::Arc::new(move |headers| ctx(&for_events, headers, false).event("")),
+            // Session clocks: the defaults (5 minutes idle, 30 minutes in all, a 2 minute wait for a refreshed page). They
+            // can be shortened with env vars so expiry is testable in seconds; nothing in production sets them.
+            {
+                let d = playground_compass::Timers::default();
+                let secs = |name: &str, default: std::time::Duration| {
+                    env(name)
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .filter(|s| *s >= 1)
+                        .map_or(default, std::time::Duration::from_secs)
+                };
+                playground_compass::Timers {
+                    idle: secs("COMPASS_IDLE_SECS", d.idle),
+                    max: secs("COMPASS_MAX_SESSION_SECS", d.max),
+                    grace: secs("COMPASS_GRACE_SECS", d.grace),
+                }
+            },
         ))
     } else {
         None

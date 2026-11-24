@@ -146,7 +146,7 @@ single-operation form (`mode`/`collection`/`query`) still works; see `/llms.txt`
   browsers that pass Cloudflare Turnstile, and Cloudflare rate limits and Cloud Armor in front.
 - **Config (env):** `MONGODB_URI`, `MONGODB_SAMPLE_URI`, `MONGODB_SHARES_URI`, `STATS_MONGODB_URI`, `SHARES_DB`,
   `STATS_DB`, `STATS_SALT`, `STATS_DISABLED`, `PUBLIC_URL` (builds the links in the Markdown pages and `llms.txt`),
-  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `FEATURE_COMPASS` (the limited MongoDB Compass Online, off by default; the Terraform variable is `feature_compass`), `MONGODB_COMPASS_URI` (optional database user of its own for it), `WEB_DIR`, `APP_ENV`,
+  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `FEATURE_COMPASS` (the limited MongoDB Compass Online, off by default; the Terraform variable is `feature_compass`), `MONGODB_COMPASS_URI` (optional database user of its own for it), `COMPASS_IDLE_SECS`, `COMPASS_MAX_SESSION_SECS` and `COMPASS_GRACE_SECS` (shorten its session clocks, for tests only: defaults 300, 1800 and 120), `WEB_DIR`, `APP_ENV`,
   `INTERNAL_TOKEN` (enables `POST /internal/jobs/sweep`, `/internal/jobs/rollup` and `DELETE /internal/shares/<id>`), `SHARES_MAX_TOTAL`, `SHARES_PER_CLIENT_PER_DAY`, `MONGODB_ADMIN_URI` (only for `api seed-examples`), `PORT`, `LOG_JSON`,
   `RATE_BASIC_BURST`, `RATE_BASIC_PER_SEC`, `RATE_VERIFIED_BURST`, `RATE_VERIFIED_PER_SEC`, `TURNSTILE_SITE_KEY`,
   `TURNSTILE_SECRET`, `SESSION_SECRET`.
