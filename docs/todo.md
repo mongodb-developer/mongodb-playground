@@ -42,8 +42,9 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
 - [ ] **Rollout:** enable `feature_compass` in dev, then staging, then production, in that order.
 
 **Not verified yet**
-- [ ] **Browser tests:** confirm the Compass e2e test passes (it was written from hand-driven clicks) and the flag-off run
-  too; run the `mobile` project for `/compass` (the layout is untested on a phone).
+- [ ] **Browser tests:** confirm the Compass e2e tests pass (they were written from hand-driven clicks): the flag-on and flag-off
+  runs of `site.spec.ts`, and the `mobile` project's Compass test (the phone layout itself was checked in the preview: a notice
+  instead of Compass, with a "try anyway" button).
 - [ ] **Image build with the bundle:** `docker build --build-arg BUILD_COMPASS=1` and Cloud Build with `_BUILD_COMPASS=1`
   have never run (Node 24 base image, build time, image size). The `licence-check` Cloud Build step has not run in the real pipeline.
 - [ ] **Session ends:** let a session expire and check the red timer state, and that the database is dropped after the idle limit,
