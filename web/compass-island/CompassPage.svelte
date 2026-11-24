@@ -28,11 +28,23 @@
   let dark = $state(untrack(() => darkMode));
   let compass = $state<CompassHandle | null>(null);
   let notesOpen = $state(false);
+  // Compass is built for a laptop screen: below this width its side panel leaves no room for the data
+  const narrowQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 760px)') : null;
+  let narrow = $state(narrowQuery?.matches ?? false);
+  let tryAnyway = $state(false);
+  const wanted = $derived(!narrow || tryAnyway);
+  let mounting = false;
+  let destroyed = false;
+  const onResize = () => (narrow = narrowQuery?.matches ?? false);
+  narrowQuery?.addEventListener('change', onResize);
   /** The countdown the proxy reports for the sandbox session (null until Compass connects). */
   let timing = $state<SessionTiming | null>(null);
   let now = $state(Date.now());
   const tick = setInterval(() => (now = Date.now()), 1000);
-  onDestroy(() => clearInterval(tick));
+  onDestroy(() => {
+    clearInterval(tick);
+    narrowQuery?.removeEventListener('change', onResize);
+  });
   const left = $derived(timing ? Math.max(0, timing.endsAt - now) : 0);
   const idleLeft = $derived(timing ? Math.max(0, timing.idleAt - now) : 0);
   const over = $derived(Boolean(timing && (timing.ended || left === 0 || idleLeft === 0)));
@@ -58,29 +70,34 @@
     }
   }
 
+  // start Compass once it is known to be built in and the screen is wide enough (or the visitor insists)
+  $effect(() => {
+    if (bundle && wanted && host && !compass && !mounting) {
+      mounting = true;
+      const theme = untrack(() => dark);
+      mountCompass(host, theme, (t) => (timing = t))
+        .then(
+          (handle) => {
+            if (destroyed) handle.unmount();
+            else compass = handle;
+          },
+          (e) => (compassError = e instanceof Error ? e.message : String(e)),
+        )
+        .finally(() => (mounting = false));
+    }
+  });
+
   onMount(() => {
-    let gone = false;
     checkProxy().then(
       (s) => (status = s),
       (e) => (failure = e instanceof Error ? e.message : String(e)),
     );
-    bundleAvailable().then(async (has) => {
+    bundleAvailable().then((has) => {
       bundle = has;
-      onEvent('compass_view', { mode: has ? 'full' : 'check' });
-      if (!has) return;
-      // wait for the container to exist
-      await Promise.resolve();
-      if (gone || !host) return;
-      try {
-        const handle = await mountCompass(host, dark, (t) => (timing = t));
-        if (gone) handle.unmount();
-        else compass = handle;
-      } catch (e) {
-        compassError = e instanceof Error ? e.message : String(e);
-      }
+      onEvent('compass_view', { mode: has ? (narrow ? 'narrow' : 'full') : 'check' });
     });
     return () => {
-      gone = true;
+      destroyed = true;
       compass?.unmount();
     };
   });
@@ -117,6 +134,7 @@
         Get the free desktop app ↗
       </a>
     {/if}
+    {#if compass || timing}
     <div class="timer" class:warn={!over && (left < 120000 || idleLeft < 60000)} class:over data-testid="compass-timer" aria-live="polite" title="A session ends after 30 minutes, or after 5 minutes without a command. Its data is deleted when it ends.">
       {#if !timing}
         Connecting to the sandbox…
@@ -126,9 +144,12 @@
         Ends in <strong>{clock(left)}</strong> · idle limit <strong>{clock(idleLeft)}</strong>
       {/if}
     </div>
+    {/if}
+    {#if !(bundle && !wanted && !compass)}
     <button class="reset" type="button" onclick={reset} data-testid="compass-reset" title="Delete everything in the sandbox and start again">
       Reset sandbox
     </button>
+    {/if}
   </div>
 
   <div class="about">
@@ -215,13 +236,21 @@
     </div>
   </div>
 
-  {#if bundle}
+  {#if bundle && (wanted || compass)}
     <div class="compass" data-testid="compass-ui">
       <div class="mount" bind:this={host}></div>
     </div>
     {#if compassError}
       <p class="bad">Compass could not start: {compassError}.</p>
     {/if}
+  {:else if bundle}
+    <div class="compass empty narrow" data-testid="compass-narrow">
+      <p>
+        <strong>MongoDB Compass needs a wider screen.</strong> On a phone, use the <a href="/">MongoDB Playground</a>, or open this
+        page on a laptop.
+      </p>
+      <button class="tryit" type="button" onclick={() => (tryAnyway = true)}>Try Compass here anyway</button>
+    </div>
   {:else if bundle === false}
     <div class="compass empty"><p>The Compass interface is not built into this deployment.</p></div>
   {/if}
@@ -367,6 +396,26 @@
     display: grid;
     place-items: center;
     color: var(--muted, #64748b);
+  }
+  .compass.narrow {
+    flex: none;
+    min-height: 0;
+    padding: 1rem;
+    gap: 0.75rem;
+    text-align: center;
+  }
+  .compass.narrow p {
+    margin: 0;
+  }
+  .tryit {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--border, #cbd5e1);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
   }
   .mount {
     position: absolute;
