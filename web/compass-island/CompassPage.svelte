@@ -21,6 +21,7 @@
   // starts from the theme at mount time; after that the host page calls setDarkMode()
   let dark = $state(untrack(() => darkMode));
   let compass = $state<CompassHandle | null>(null);
+  let notesOpen = $state(false);
   /** The countdown the proxy reports for the sandbox session (null until Compass connects). */
   let timing = $state<SessionTiming | null>(null);
   let now = $state(Date.now());
@@ -93,6 +94,18 @@
         Session ends in <strong>{clock(left)}</strong> · closes after <strong>{clock(idleLeft)}</strong> without a command
       {/if}
     </div>
+  </header>
+
+  <div class="toolbar">
+    <button
+      class="notes-toggle"
+      type="button"
+      aria-expanded={notesOpen}
+      aria-controls="compass-notes"
+      onclick={() => (notesOpen = !notesOpen)}
+    >
+      {notesOpen ? '▾' : '▸'} What is available, limits and how it works
+    </button>
     {#if downloadUrl}
       <a class="download" href={downloadUrl} target="_blank" rel="noopener" data-testid="compass-download">
         Get the free desktop app ↗
@@ -101,11 +114,10 @@
     <button class="reset" type="button" onclick={reset} data-testid="compass-reset" title="Delete everything in the sandbox and start again">
       Reset sandbox
     </button>
-  </header>
+  </div>
 
-  <details class="about">
-    <summary>What is available, limits and how it works</summary>
-    <div class="about-body">
+  <div class="about">
+    <div class="about-body" id="compass-notes" hidden={!notesOpen}>
       <p>
         MongoDB Compass, the GUI for MongoDB, in your browser, running against the same throwaway sandbox as the playground.
         Use <strong>Reset sandbox</strong> to delete everything you created and start again.
@@ -177,7 +189,7 @@
         {/if}
       </p>
     </div>
-  </details>
+  </div>
 
   {#if bundle}
     <div class="compass" data-testid="compass-ui">
@@ -228,29 +240,30 @@
     padding: 0.3rem 0.7rem;
     font-size: 0.85rem;
   }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.5rem 0.75rem;
+  }
+  .toolbar > * {
+    display: inline-flex;
+    align-items: center;
+  }
   /* the notes are easy to miss, so the toggle is bold, coloured and boxed like a button */
-  .about summary {
-    display: inline-block;
-    cursor: pointer;
+  .notes-toggle {
+    font: inherit;
     font-size: 0.9rem;
     font-weight: 700;
+    cursor: pointer;
     color: var(--accent, #00684a);
     border: 1px solid var(--accent, #00684a);
     background: color-mix(in srgb, var(--accent, #00684a) 10%, transparent);
     border-radius: 8px;
     padding: 0.3rem 0.75rem;
   }
-  .about summary::before {
-    content: '▸ ';
-  }
-  .about[open] summary::before {
-    content: '▾ ';
-  }
-  .about summary:hover {
+  .notes-toggle:hover {
     background: color-mix(in srgb, var(--accent, #00684a) 18%, transparent);
-  }
-  .about[open] summary {
-    margin-bottom: 0.4rem;
   }
   .download {
     font-size: 0.85rem;
