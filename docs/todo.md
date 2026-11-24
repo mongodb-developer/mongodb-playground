@@ -31,18 +31,17 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
 - [ ] **Legal go/no-go (SSPL section 13).** Ask MongoDB legal or open-source counsel, ideally for explicit permission, whether
   hosting Compass reaches the rest of the service stack. If it does: publish the stack under the SSPL (a single author can
   relicense everything), or drop Compass and build a Compass-like UI on the existing API. Record the answer in the ADR.
-- [ ] **Security review of the proxy** (`crates/compass`): adversarial and fuzz tests of the wire parser (`wire.rs`, `mux.rs`)
-  and the command filter (`filter.rs`), since the filter is the only wall between a client and the rest of the cluster.
+- [ ] **A human security review of the proxy** (`crates/compass`). Fuzz and property tests now cover the wire parser, the tunnel
+  framing, the command filter and the database-name rewrite (`src/fuzz_tests.rs`, `tests/deep_nesting.rs`; CI runs them at
+  20000 iterations); they already found and fixed a stack overflow on deeply nested messages. The filter is still the only wall
+  between a client and the rest of the cluster, so someone should attack it by hand.
 - [ ] **A database user of its own** for the proxy: create it in Atlas (Terraform), store `MONGODB_COMPASS_URI` in Secret
   Manager and wire it into the runtime module. Today the proxy falls back to the runner's user, which is not scoped to one database.
-- [ ] **`buildInfo` is forwarded** and returns the real server version and build details. Answer it locally (a fixed reply) or
-  filter the fields.
-- [ ] **A broader "no connection string" test:** grep the built `web/dist`, the OpenAPI document and the Markdown pages for
-  `mongodb://` and `mongodb+srv://` (only `/api/v1/limits` is checked today).
 - [ ] **Rollout:** enable `feature_compass` in dev, then staging, then production, in that order.
 
 **Not verified yet**
-- [ ] **Browser tests:** confirm the Compass e2e tests pass (they were written from hand-driven clicks): the flag-on and flag-off
+- [ ] **Browser tests, and the smoke test's new no-credentials check:** run `scripts/test-with-atlas-local.sh` (it now scans every
+  public response and the built web files for connection strings) and confirm the Compass e2e tests pass (they were written from hand-driven clicks): the flag-on and flag-off
   runs of `site.spec.ts`, and the `mobile` project's Compass test (the phone layout itself was checked in the preview: a notice
   instead of Compass, with a "try anyway" button).
 - [ ] **Image build with the bundle:** `docker build --build-arg BUILD_COMPASS=1` and Cloud Build with `_BUILD_COMPASS=1`
@@ -60,7 +59,6 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
   connection automatically.
 - [ ] **Maintenance:** a routine to bump the pinned Compass commit (`web/compass-island/NOTICE`), rebuild with
   `compass-web.patch` and check the patch still applies; consider a Dependabot-style reminder.
-- [ ] **Sidebar label:** "MongoDB Compass Online" plus the LIMITED badge wraps to three lines; shorten it.
 - [ ] **Atlas Search and Vector Search** are refused with a pointer to the playground; decide whether to support them later
   (needs the proxy to allow `createSearchIndexes` with the playground's search-index limits).
 

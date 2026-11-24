@@ -13,6 +13,9 @@ use playground_core::{check_bson, check_collection_name, Limits, PlaygroundError
 /// The only database name a client can use. The real one (`pg_<time>_<random>`) never leaves the server.
 pub const VISIBLE_DB: &str = "playground";
 
+/// What `buildInfo` says the server is.
+const FAKE_SERVER_VERSION: &str = "8.0.0";
+
 /// No reply may be bigger than the `maxMessageSizeBytes` advertised in the handshake.
 pub const MAX_REPLY_BYTES: usize = 48_000_000;
 
@@ -34,7 +37,6 @@ const ALLOWED: &[&str] = &[
     "create",
     "drop",
     "explain",
-    "buildInfo",
 ];
 
 /// Commands inside `explain` that Compass uses.
@@ -236,19 +238,10 @@ fn from_core(e: PlaygroundError) -> Rejection {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Target {
-    /// The session's own database.
-    Session,
-    /// `admin`, for read-only server information (`buildInfo`).
-    Admin,
-}
-
 /// A command cleared to run, plus what `session.rs` must check against the database first.
 #[derive(Debug, PartialEq)]
 pub struct Plan {
     pub command: Document,
-    pub target: Target,
     pub collection: Option<String>,
     /// Documents an `insert` adds.
     pub adds_docs: usize,
@@ -264,7 +257,6 @@ impl Plan {
     fn new(command: Document) -> Self {
         Self {
             command,
-            target: Target::Session,
             collection: None,
             adds_docs: 0,
             upsert: false,
@@ -313,16 +305,14 @@ impl Filter {
                 "`{name}` is not available in MongoDB Compass Online"
             )));
         }
-        let target = if name == "buildInfo" {
-            Target::Admin
-        } else {
-            if db != VISIBLE_DB {
-                return Err(Rejection::denied_in("database", format!(
+        if db != VISIBLE_DB {
+            return Err(Rejection::denied_in(
+                "database",
+                format!(
                     "database `{db}` is not available; MongoDB Compass Online has one database, `{VISIBLE_DB}`"
-                )));
-            }
-            Target::Session
-        };
+                ),
+            ));
+        }
         for k in STRIPPED {
             cmd.remove(k);
         }
@@ -331,7 +321,6 @@ impl Filter {
         }
         check_bson(&Bson::Document(cmd.clone()), &self.limits).map_err(from_core)?;
         let mut plan = Plan::new(cmd);
-        plan.target = target;
         self.shape(&name, &mut plan)?;
         Ok(Action::Run(plan))
     }
@@ -339,9 +328,6 @@ impl Filter {
     /// Per-command rules. Edits `plan.command` in place (for example the `maxTimeMS` clamp).
     fn shape(&self, name: &str, plan: &mut Plan) -> Result<(), Rejection> {
         match name {
-            "buildInfo" => {
-                plan.command = doc! { "buildInfo": 1 };
-            }
             "find" => {
                 plan.collection = Some(coll_arg(&plan.command, name)?);
                 if let Some(k) = FIND_REFUSED.iter().find(|k| plan.command.contains_key(**k)) {
@@ -528,6 +514,21 @@ fn local_reply(name: &str) -> Option<Document> {
             "readOnly": false,
             "ok": 1.0,
         },
+        // Fixed, not forwarded: the real server's version and build details are not for clients. Compass only needs a
+        // plausible modern server to decide which features to show.
+        "buildInfo" => doc! {
+            "version": FAKE_SERVER_VERSION,
+            "versionArray": [8, 0, 0, 0],
+            "gitVersion": "playground",
+            "modules": [],
+            "allocator": "system",
+            "javascriptEngine": "none",
+            "bits": 64,
+            "debug": false,
+            "maxBsonObjectSize": 16_777_216,
+            "storageEngines": ["wiredTiger"],
+            "ok": 1.0,
+        },
         "ping" | "endSessions" => doc! { "ok": 1.0 },
         "connectionStatus" => doc! {
             "authInfo": { "authenticatedUsers": [], "authenticatedUserRoles": [], "authenticatedUserPrivileges": [] },
@@ -662,16 +663,21 @@ mod tests {
             let r = refused(doc! { "find": "people", "$db": db });
             assert_eq!(r.code_name, "Unauthorized", "{db}");
         }
-        assert_eq!(
-            run(doc! { "find": "people", "$db": VISIBLE_DB }).target,
-            Target::Session
-        );
-        // buildInfo is read-only server info, run on admin with nothing the client sent
-        let p = run(doc! { "buildInfo": 1, "$db": "admin", "extra": "x" });
-        assert_eq!(
-            (p.target, p.command),
-            (Target::Admin, doc! { "buildInfo": 1 })
-        );
+        assert!(f()
+            .plan(doc! { "find": "people", "$db": VISIBLE_DB })
+            .is_ok());
+        // buildInfo is answered locally with a fixed reply: nothing about the real server is forwarded
+        let Action::Local(d) = f()
+            .plan(doc! { "buildInfo": 1, "$db": "admin", "extra": "x" })
+            .unwrap()
+        else {
+            panic!("buildInfo was not answered locally")
+        };
+        assert_eq!(d.get_str("version"), Ok("8.0.0"));
+        assert_eq!(d.get_f64("ok"), Ok(1.0));
+        for k in ["openssl", "buildEnvironment", "sysInfo", "ssl"] {
+            assert!(!d.contains_key(k), "{k}");
+        }
     }
 
     #[test]

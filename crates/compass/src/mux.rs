@@ -43,6 +43,10 @@ pub fn parse_frame(data: &[u8]) -> Option<(Header, &[u8])> {
         return None;
     }
     let (head, payload) = data.split_at(len as usize);
+    // the header is flat (a sub-document at most): refuse a deeply nested one before the recursive parser sees it
+    if !crate::wire::nesting_ok(head, 4) {
+        return None;
+    }
     let d = Document::from_reader(head).ok()?;
     let v = int(&d, "v")?;
     let port = int(&d, "sp")?;
@@ -104,6 +108,9 @@ pub fn error_frame(client_port: i32, message: &str) -> Vec<u8> {
     out
 }
 
+/// Open streams one connection may have (a driver uses a handful).
+pub const MAX_STREAMS: usize = 64;
+
 /// Reassembly buffers, one per open stream.
 pub struct Streams {
     buffers: HashMap<i32, Vec<u8>>,
@@ -118,6 +125,12 @@ impl Streams {
         }
     }
 
+    /// Bytes waiting for the rest of their message, over all streams.
+    #[cfg(test)]
+    pub fn buffered(&self) -> usize {
+        self.buffers.values().map(Vec::len).sum()
+    }
+
     pub fn close(&mut self, port: i32) {
         self.buffers.remove(&port);
     }
@@ -125,6 +138,15 @@ impl Streams {
     /// Add bytes to a stream and return every complete wire message now available. An impossible length closes the
     /// stream and returns an error.
     pub fn push(&mut self, port: i32, bytes: &[u8]) -> Result<Vec<Vec<u8>>, String> {
+        if !self.buffers.contains_key(&port) && self.buffers.len() >= MAX_STREAMS {
+            return Err(format!("more than {MAX_STREAMS} open streams"));
+        }
+        // half-sent messages across all streams are bounded too, so many streams cannot add up to a lot of memory
+        let held: usize = self.buffers.values().map(Vec::len).sum();
+        if held + bytes.len() > self.max_message.saturating_mul(2) {
+            self.buffers.remove(&port);
+            return Err("too much unfinished data buffered".into());
+        }
         let buf = self.buffers.entry(port).or_default();
         buf.extend_from_slice(bytes);
         let mut out = Vec::new();

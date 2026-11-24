@@ -14,9 +14,7 @@ use mongodb::{
 };
 use playground_core::Limits;
 
-use crate::filter::{
-    Action, Filter, Plan, Rejection, Target, KEEPALIVE, MAX_REPLY_BYTES, VISIBLE_DB,
-};
+use crate::filter::{Action, Filter, Plan, Rejection, KEEPALIVE, MAX_REPLY_BYTES, VISIBLE_DB};
 
 /// Commands a session may run per minute (Compass is chatty on its own; this only stops a loop).
 pub const COMMANDS_PER_MINUTE: u32 = 600;
@@ -182,10 +180,7 @@ impl Session {
     }
 
     async fn execute(&self, plan: Plan) -> Result<Document, Rejection> {
-        let db = match plan.target {
-            Target::Session => self.client.database(&self.real_db),
-            Target::Admin => self.client.database("admin"),
-        };
+        let db = self.client.database(&self.real_db);
         let budget = Duration::from_millis(self.limits().wall_clock_ms);
         match tokio::time::timeout(budget, db.run_command(plan.command)).await {
             Err(_) => Err(Rejection::limit(format!(
@@ -238,9 +233,12 @@ fn unavailable(e: impl std::fmt::Display) -> Rejection {
 pub fn rewrite(b: Bson, real: &str) -> Bson {
     match b {
         Bson::String(s) if s.contains(real) => Bson::String(s.replace(real, VISIBLE_DB)),
-        Bson::Document(d) => {
-            Bson::Document(d.into_iter().map(|(k, v)| (k, rewrite(v, real))).collect())
-        }
+        // names (keys) too: a reply can be keyed by a namespace
+        Bson::Document(d) => Bson::Document(
+            d.into_iter()
+                .map(|(k, v)| (k.replace(real, VISIBLE_DB), rewrite(v, real)))
+                .collect(),
+        ),
         Bson::Array(a) => Bson::Array(a.into_iter().map(|v| rewrite(v, real)).collect()),
         other => other,
     }

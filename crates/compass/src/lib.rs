@@ -12,6 +12,8 @@
 //! limit drops it for good. See `docs/adr/0001-compass-licensing.md` for the licensing of this crate.
 
 mod filter;
+#[cfg(test)]
+mod fuzz_tests;
 mod mux;
 mod session;
 mod wire;

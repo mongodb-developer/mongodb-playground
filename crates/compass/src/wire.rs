@@ -55,6 +55,121 @@ fn cstring(b: &[u8], at: usize) -> Result<(String, usize), WireError> {
     Ok((s.to_string(), at + end + 1))
 }
 
+/// Deepest nesting of documents and arrays a message may have (MongoDB's own limit is 100 levels).
+pub(crate) const MAX_BSON_DEPTH: usize = 100;
+
+/// Walks a BSON document's structure **without recursion** and says whether it is well formed and nested no deeper than
+/// `max_depth`. The BSON parser recurses once per level, so a client that sends hundreds of thousands of levels would
+/// overflow the stack and abort the whole server; this check runs first, on the raw bytes, in constant stack.
+pub(crate) fn nesting_ok(doc: &[u8], max_depth: usize) -> bool {
+    fn i32_at(b: &[u8], at: usize) -> Option<i32> {
+        b.get(at..at.checked_add(4)?)
+            .map(|s| i32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    }
+    // open the document at `pos`: its end offset (exclusive) must fit inside the enclosing document
+    fn open(doc: &[u8], pos: usize, stack: &mut Vec<usize>) -> Option<usize> {
+        let len = i32_at(doc, pos)?;
+        if len < 5 {
+            return None;
+        }
+        let end = pos.checked_add(len as usize)?;
+        if end > doc.len() || stack.last().is_some_and(|parent| end > *parent) {
+            return None;
+        }
+        stack.push(end);
+        Some(pos + 4)
+    }
+    let mut stack: Vec<usize> = Vec::new();
+    let Some(mut pos) = open(doc, 0, &mut stack) else {
+        return false;
+    };
+    while let Some(&end) = stack.last() {
+        if pos >= end {
+            return false; // ran off the end without a terminator
+        }
+        let kind = doc[pos];
+        if kind == 0 {
+            if pos + 1 != end {
+                return false;
+            }
+            stack.pop();
+            pos = end;
+            continue;
+        }
+        pos += 1;
+        // the element name
+        let Some(name_len) = doc[pos..end].iter().position(|b| *b == 0) else {
+            return false;
+        };
+        pos += name_len + 1;
+        let skip = match kind {
+            0x01 | 0x09 | 0x11 | 0x12 => 8,
+            0x10 => 4,
+            0x13 => 16,
+            0x07 => 12,
+            0x08 => 1,
+            0x06 | 0x0A | 0x7F | 0xFF => 0,
+            0x02 | 0x0D | 0x0E => match i32_at(doc, pos) {
+                Some(n) if n >= 1 => 4 + n as usize,
+                _ => return false,
+            },
+            0x05 => match i32_at(doc, pos) {
+                Some(n) if n >= 0 => 5 + n as usize,
+                _ => return false,
+            },
+            0x0B => {
+                // two C strings: pattern and options
+                let mut p = pos;
+                for _ in 0..2 {
+                    match doc[p..end].iter().position(|b| *b == 0) {
+                        Some(n) => p += n + 1,
+                        None => return false,
+                    }
+                }
+                p - pos
+            }
+            0x0C => match i32_at(doc, pos) {
+                Some(n) if n >= 1 => 4 + n as usize + 12,
+                _ => return false,
+            },
+            0x03 | 0x04 => {
+                if stack.len() >= max_depth {
+                    return false;
+                }
+                match open(doc, pos, &mut stack) {
+                    Some(next) => {
+                        pos = next;
+                        continue;
+                    }
+                    None => return false,
+                }
+            }
+            0x0F => {
+                // code with scope: total length, code string, then the scope document
+                let Some(code_len) = i32_at(doc, pos + 4).filter(|n| *n >= 1) else {
+                    return false;
+                };
+                if stack.len() >= max_depth {
+                    return false;
+                }
+                match open(doc, pos + 8 + code_len as usize, &mut stack) {
+                    Some(next) => {
+                        pos = next;
+                        continue;
+                    }
+                    None => return false,
+                }
+            }
+            _ => return false, // a type this proxy has no use for: refuse it
+        };
+        match pos.checked_add(skip) {
+            Some(next) if next <= end => pos = next,
+            _ => return false,
+        }
+    }
+    pos == doc.len()
+}
+
 /// One BSON document at `at`; returns it and the offset just after it.
 fn document(b: &[u8], at: usize) -> Result<(Document, usize), WireError> {
     let len = i32_at(b, at)?;
@@ -65,6 +180,11 @@ fn document(b: &[u8], at: usize) -> Result<(Document, usize), WireError> {
         .checked_add(len as usize)
         .filter(|e| *e <= b.len())
         .ok_or_else(|| WireError("BSON document runs past the end of the message".into()))?;
+    if !nesting_ok(&b[at..end], MAX_BSON_DEPTH) {
+        return err(format!(
+            "malformed BSON, or nested deeper than {MAX_BSON_DEPTH} levels"
+        ));
+    }
     let d =
         Document::from_reader(&b[at..end]).map_err(|e| WireError(format!("invalid BSON: {e}")))?;
     Ok((d, end))
