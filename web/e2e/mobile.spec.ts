@@ -43,5 +43,5 @@ test('MongoDB Compass Online on a phone: a notice instead of a cramped Compass, 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // the visitor can insist
   await page.getByRole('button', { name: 'Try Compass here anyway' }).click();
-  await expect(page.getByTestId('compass-ui').getByText('Playground sandbox')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('compass-ui').getByText('Playground sandbox').first()).toBeVisible({ timeout: 30000 });
 });
