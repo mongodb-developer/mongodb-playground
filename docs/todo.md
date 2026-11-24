@@ -40,8 +40,6 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
 - [ ] **Rollout:** enable `feature_compass` in dev, then staging, then production, in that order.
 
 **Not verified yet**
-- [ ] **Mobile Compass e2e test:** run `FEATURE_COMPASS=1 scripts/e2e.sh --project=mobile` (it is skipped without the flag).
-  The desktop projects pass with the flag on (39 of 39) and off.
 - [ ] **Full database suite and the smoke test's no-credentials check:** `scripts/test-with-atlas-local.sh` stalled in the core
   search-index tests on the local Atlas deployment (not Compass code; the 7 Compass integration tests pass). Restart Docker
   Desktop and rerun it; if the search tests still hang, make them fail fast instead of freezing the shared lock.
