@@ -31,6 +31,10 @@ For the full experience, with your own databases and every feature, download the
 
 ## Not available here
 
+- **Saving and sharing.** A sandbox session cannot be saved or shared: there are no share links, and Compass's saved queries and
+  saved aggregations are turned off. Everything is deleted when the session ends, when you reset, or when you close the tab,
+  and it is not carried over to the MongoDB Playground. To keep or share work, use the MongoDB Playground directly
+  ({{origin}}/): Share gives a link and Export gives a mongosh script.
 - **Atlas Search and Vector Search** (search indexes, `$search`, `$vectorSearch`): not available in this online version.
   Try them in the MongoDB Playground directly ({{origin}}/), or with `POST /api/v1/run`.
 - The Schema, Validation and Global Writes tabs, the embedded shell, import and export, and the AI features

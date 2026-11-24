@@ -59,7 +59,7 @@
       {#if bundle === false}
         The Compass interface is not built into this deployment; this page only checks the sandbox proxy.
       {:else}
-        A throwaway sandbox database with the playground's limits. What it does may change.
+        A throwaway sandbox database with the playground's limits. Nothing is saved or shareable: closing the tab or resetting deletes it.
       {/if}
     </div>
     {#if downloadUrl}
@@ -109,6 +109,12 @@
 
       <h2>Not available here</h2>
       <ul>
+        <li>
+          <strong>Saving and sharing.</strong> A sandbox session cannot be saved or shared: there are no share links, and Compass's
+          saved queries and saved aggregations are turned off. Everything is deleted when the session ends, when you reset, or
+          when you close the tab, and it is not carried over to the MongoDB Playground. To keep or share work, use the
+          <a href="/">MongoDB Playground</a> directly: Share gives a link and Export gives a mongosh script.
+        </li>
         <li>
           <strong>Atlas Search and Vector Search</strong> (search indexes, <code>$search</code>, <code>$vectorSearch</code>): not available in this
           online version. Try them in the <a href="/">MongoDB Playground</a> directly.
