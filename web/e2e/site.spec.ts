@@ -147,7 +147,7 @@ test('MongoDB Compass Online page follows the FEATURE_COMPASS flag and says it i
   expect(new URL(download!).searchParams.get('utm_content')).toBe('mongodb-playground');
   // the page really talks to the proxy: handshake, ping, a collection listing, and a refused command
   const proxy = page.getByTestId('compass-proxy');
-  await expect(proxy).toContainText('Connected', { timeout: 15000 });
+  await expect(proxy).toContainText('Proxy check: connected', { timeout: 15000 });
   await expect(proxy).toContainText('sandbox database has 0 collections');
   await expect(proxy).toContainText('dropDatabase');
   // without an upgrade request the endpoint is there but is not a plain page
@@ -194,5 +194,4 @@ test('the Compass interface loads and connects through the proxy (when the bundl
   page.once('dialog', (d) => d.accept());
   await Promise.all([page.waitForEvent('load'), page.getByTestId('compass-reset').click()]);
   await expect(page.getByTestId('compass-ui').getByText('Playground sandbox')).toBeVisible({ timeout: 30000 });
-});
 });
