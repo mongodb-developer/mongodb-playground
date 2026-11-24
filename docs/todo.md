@@ -45,8 +45,6 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
   Desktop and rerun it; if the search tests still hang, make them fail fast instead of freezing the shared lock.
 - [ ] **Image build with the bundle:** `docker build --build-arg BUILD_COMPASS=1` and Cloud Build with `_BUILD_COMPASS=1`
   have never run (Node 24 base image, build time, image size). The `licence-check` Cloud Build step has not run in the real pipeline.
-- [ ] **Session expiry e2e:** run `COMPASS_EXPIRY_TEST=1 FEATURE_COMPASS=1 COMPASS_IDLE_SECS=15 COMPASS_GRACE_SECS=10 scripts/e2e.sh compass-expiry.spec.ts --project=desktop`
-  (it checks the idle end and the red timer, that the sandbox is gone afterwards, and the 2-minute wait after a closed tab, in seconds).
 - [ ] **Usage stats end to end:** run with stats on and confirm `compass_session_start`, `compass_session_resume`,
   `compass_session`, `compass_busy` and the page events land in the events collection; add them to a dashboard or the rollup.
 - [ ] **Compass features through the UI:** Aggregations and Indexes tabs, the 256-document and 3-index limits, and the
