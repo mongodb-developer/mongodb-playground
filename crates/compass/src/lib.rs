@@ -224,6 +224,12 @@ pub fn router<S: Clone + Send + Sync + 'static>(compass: Arc<Compass>) -> Router
     Router::new().route("/compass/ws", get(upgrade).with_state(compass))
 }
 
+/// The kick channel of a connection that has no session token: nothing will ever send on it, so the sender is kept alive
+/// by the caller for as long as the connection lasts.
+fn unregistered_kick() -> (oneshot::Sender<()>, oneshot::Receiver<()>) {
+    oneshot::channel()
+}
+
 /// A token is random and made by the page: letters, digits and dashes, at least 16 long.
 fn valid_token(t: &str) -> bool {
     (16..=64).contains(&t.len()) && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
@@ -294,11 +300,17 @@ async fn upgrade(
                     Box::new(Live::new(c.client.clone(), c.limits.clone(), base))
                 }
             };
-            let kick = match &token {
-                Some(t) => c.register(t),
-                None => oneshot::channel().1,
+            // A connection with no token is never taken over, but its kick channel must stay open: a dropped sender makes
+            // the receiver ready at once, which would read as "kicked" and close the connection straight away.
+            let (kick_guard, kick) = match &token {
+                Some(t) => (None, c.register(t)),
+                None => {
+                    let (tx, rx) = unregistered_kick();
+                    (Some(tx), rx)
+                }
             };
             let reason = serve(socket, &mut live, max, kick).await;
+            drop(kick_guard);
             // A dropped connection (refresh, network blip) keeps the session for its page; everything else ends it.
             let keep = token
                 .as_ref()
@@ -452,4 +464,32 @@ async fn serve(
     }
     let _ = socket.send(Message::Close(None)).await;
     ended
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::sync::oneshot::error::TryRecvError;
+
+    #[test]
+    fn a_connection_without_a_token_is_not_kicked_while_its_sender_lives() {
+        let (tx, mut rx) = unregistered_kick();
+        assert_eq!(
+            rx.try_recv(),
+            Err(TryRecvError::Empty),
+            "a live sender means nobody has kicked it"
+        );
+        drop(tx);
+        // this is what the bug looked like: a dropped sender makes the receiver ready (so `serve` saw a "kick")
+        assert_eq!(rx.try_recv(), Err(TryRecvError::Closed));
+    }
+
+    #[test]
+    fn tokens_are_16_to_64_letters_digits_and_dashes() {
+        assert!(valid_token("eba8d6a1-b0a5-498a-a843-eddbdb8c478b"));
+        assert!(!valid_token("short"));
+        assert!(!valid_token(&"a".repeat(65)));
+        assert!(!valid_token("has space has space has space"));
+        assert!(!valid_token("../../etc/passwd-padding-padding"));
+    }
 }
