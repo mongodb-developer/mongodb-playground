@@ -46,5 +46,8 @@ transport. The patch changes the WebSocket address to this server's, fixes one s
 and drops the one utility worker (the AI assistant), so the Content Security Policy stays as it is. The bundle is git-ignored and
 only built into an image with `--build-arg BUILD_COMPASS=1`, so a default build ships no Compass code.
 
-Still open: the legal gate above, and refinements (Compass's schema, performance and shell tabs are not supported by the proxy and may
-show errors; the page does not auto-connect).
+The patch also removes the collection tabs that need commands the proxy refuses: Schema, Validation (`collMod`) and Global Writes. What
+remains is Documents, Aggregations and Indexes (with Explain Plan from the query bars); the embedded shell and Atlas search indexes
+are off by preference. Compass's Data Modeling sidebar entry is still there and is untested.
+
+Still open: the legal gate above, and the page does not auto-connect.

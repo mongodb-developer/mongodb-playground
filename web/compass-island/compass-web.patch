@@ -62,6 +62,36 @@ index f6adf45..68aa65a 100644
 +    super(url.href, { ...options, type: 'module' });
    }
  }
+diff --git a/packages/compass-web/src/entrypoint.tsx b/packages/compass-web/src/entrypoint.tsx
+index 9d595a7..70363f8 100644
+--- a/packages/compass-web/src/entrypoint.tsx
++++ b/packages/compass-web/src/entrypoint.tsx
+@@ -39,10 +39,7 @@ import {
+   CompassAggregationsPlugin,
+   CreateViewPlugin,
+ } from '@mongodb-js/compass-aggregations';
+-import { CompassSchemaPlugin } from '@mongodb-js/compass-schema';
+ import { CompassIndexesPlugin } from '@mongodb-js/compass-indexes';
+-import { CompassSchemaValidationPlugin } from '@mongodb-js/compass-schema-validation';
+-import { CompassGlobalWritesPlugin } from '@mongodb-js/compass-global-writes';
+ import { CompassGenerativeAIPlugin } from '@mongodb-js/compass-generative-ai';
+ import { CompassSettingsPlugin } from '@mongodb-js/compass-settings';
+ import ExplainPlanCollectionTabModal from '@mongodb-js/compass-explain-plan';
+@@ -335,12 +332,11 @@ function CompassWorkspace({
+       <CollectionTabsProvider
+         queryBar={CompassQueryBarPlugin}
+         tabs={[
++          // MongoDB Playground: documents, aggregations, indexes and explain only. Schema analysis, schema validation
++          // (collMod) and global writes need commands the sandbox proxy refuses.
+           CompassDocumentsPlugin,
+           CompassAggregationsPlugin,
+-          CompassSchemaPlugin,
+           CompassIndexesPlugin,
+-          CompassSchemaValidationPlugin,
+-          CompassGlobalWritesPlugin,
+         ]}
+         modals={[
+           ExplainPlanCollectionTabModal,
 diff --git a/packages/compass-web/src/utilities.mts b/packages/compass-web/src/utilities.mts
 index 790d725..bb0bbbb 100644
 --- a/packages/compass-web/src/utilities.mts

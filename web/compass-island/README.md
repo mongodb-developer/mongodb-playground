@@ -19,7 +19,8 @@ web/compass-island/build-compass-web.sh web/public/compass-web "$TMPDIR/compass-
 
 Without the bundle the page says the Compass interface is not built into the deployment and still checks the proxy. The Docker
 image only includes it when built with `--build-arg BUILD_COMPASS=1` (Cloud Build: substitution `_BUILD_COMPASS`, default `0`).
-The patch makes Compass use this server's WebSocket, one fixed connection, and no AI or Atlas features.
+The patch makes Compass use this server's WebSocket, one fixed connection, no AI or Atlas features, and only the Documents,
+Aggregations and Indexes tabs (Schema, Validation and Global Writes need commands the proxy refuses).
 
 Rules:
 
