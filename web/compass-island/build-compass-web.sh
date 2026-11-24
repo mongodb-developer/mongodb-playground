@@ -12,7 +12,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 out_arg="${1:?usage: build-compass-web.sh <output dir> [work dir]}"
-work="${2:-$(mktemp -d)}"
+work="${2:-$(mktemp -d "${TMPDIR:-/tmp}/compass-build.XXXXXX")}"
 pin="$(sed -n 's/^ *Tracked commit: \([0-9a-f]\{40\}\).*/\1/p' "$here/NOTICE")"
 [ -n "$pin" ] || { echo "no 'Tracked commit:' line in $here/NOTICE" >&2; exit 1; }
 mkdir -p "$out_arg" "$work"
