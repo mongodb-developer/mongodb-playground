@@ -50,8 +50,14 @@ type Runtime = {
   ReactDOM: { createRoot: (el: HTMLElement) => { render: (e: unknown) => void; unmount: () => void } };
 };
 
-/** Mount Compass into `el`. Returns a function that unmounts it. */
-export async function mountCompass(el: HTMLElement, darkMode: boolean): Promise<() => void> {
+/** A mounted Compass: switch its theme without restarting it, or remove it. */
+export interface CompassHandle {
+  setDarkMode(dark: boolean): void;
+  unmount(): void;
+}
+
+/** Mount Compass into `el`. */
+export async function mountCompass(el: HTMLElement, darkMode: boolean): Promise<CompassHandle> {
   try {
     localStorage.setItem(HISTORY_KEY, connectionHistory());
   } catch {
@@ -70,6 +76,8 @@ export async function mountCompass(el: HTMLElement, darkMode: boolean): Promise<
   });
   const mod = (await import(/* @vite-ignore */ `${BASE}/compass-web.mjs`)) as { CompassWeb: unknown };
   const root = g.ReactDOM.createRoot(el);
-  root.render(g.React.createElement(mod.CompassWeb, { orgId: '', projectId: '', darkMode }));
-  return () => root.unmount();
+  // Rendering the same component with a new `darkMode` updates Compass in place (its state and connection are kept).
+  const render = (dark: boolean) => root.render(g.React.createElement(mod.CompassWeb, { orgId: '', projectId: '', darkMode: dark }));
+  render(darkMode);
+  return { setDarkMode: render, unmount: () => root.unmount() };
 }

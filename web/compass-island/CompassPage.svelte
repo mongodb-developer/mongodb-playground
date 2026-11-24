@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: SSPL-1.0 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { bundleAvailable, mountCompass } from './compass';
+  import { onMount, untrack } from 'svelte';
+  import { bundleAvailable, mountCompass, type CompassHandle } from './compass';
   import { checkProxy, type ProxyStatus } from './proxy';
   import type { IslandLimits } from './index';
 
@@ -17,6 +17,19 @@
   let bundle = $state<boolean | null>(null);
   let compassError = $state('');
   let host = $state<HTMLElement>();
+  // starts from the theme at mount time; after that the host page calls setDarkMode()
+  let dark = $state(untrack(() => darkMode));
+  let compass = $state<CompassHandle | null>(null);
+
+  /** The host page calls this when the site theme changes. */
+  export function setDarkMode(value: boolean) {
+    dark = value;
+  }
+
+  // follow the site theme: Compass keeps its state and just re-renders
+  $effect(() => {
+    compass?.setDarkMode(dark);
+  });
 
   /** Reset: reloading closes the sandbox connection, which makes the server drop the session's database, and Compass starts again on a fresh, empty one. */
   function reset() {
@@ -24,7 +37,6 @@
   }
 
   onMount(() => {
-    let unmount = () => {};
     let gone = false;
     checkProxy().then(
       (s) => (status = s),
@@ -37,16 +49,16 @@
       await Promise.resolve();
       if (gone || !host) return;
       try {
-        const un = await mountCompass(host, darkMode);
-        if (gone) un();
-        else unmount = un;
+        const handle = await mountCompass(host, dark);
+        if (gone) handle.unmount();
+        else compass = handle;
       } catch (e) {
         compassError = e instanceof Error ? e.message : String(e);
       }
     });
     return () => {
       gone = true;
-      unmount();
+      compass?.unmount();
     };
   });
 </script>
@@ -231,18 +243,22 @@
     background: color-mix(in srgb, var(--accent, #00684a) 10%, transparent);
   }
   .reset {
+    --reset: var(--danger, #b91c1c);
     margin-left: auto;
     font: inherit;
     font-size: 0.85rem;
     padding: 0.3rem 0.8rem;
     border-radius: 8px;
-    border: 1px solid var(--danger, #b91c1c);
+    border: 1px solid var(--reset);
     background: transparent;
-    color: var(--danger, #b91c1c);
+    color: var(--reset);
     cursor: pointer;
   }
+  :global([data-theme='dark']) .reset {
+    --reset: #f87171;
+  }
   .reset:hover {
-    background: color-mix(in srgb, var(--danger, #b91c1c) 10%, transparent);
+    background: color-mix(in srgb, var(--reset) 12%, transparent);
   }
   .about-body {
     max-height: 40vh;

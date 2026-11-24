@@ -6,22 +6,28 @@
   // The whole page lives in the Compass island (SSPL-1.0), a separate lazy chunk fetched only here. This file is just
   // the host: it must stay free of Compass code (scripts/check-compass-isolation.sh).
   let host: HTMLElement;
+  let handle = $state<{ setDarkMode(dark: boolean): void; unmount(): void } | null>(null);
 
   onMount(() => {
-    let unmount = () => {};
     let gone = false;
     import('../../compass-island').then((m) => {
-      if (!gone) unmount = m.mount(host, {
-          limits: site.limits,
-          darkMode: isDark(),
-          // the free desktop app, with the project's UTM parameters (the island must not build mongodb.com links itself)
-          downloadUrl: mongodbUrl('https://www.mongodb.com/try/download/compass'),
-        });
+      if (gone) return;
+      handle = m.mount(host, {
+        limits: site.limits,
+        darkMode: isDark(),
+        // the free desktop app, with the project's UTM parameters (the island must not build mongodb.com links itself)
+        downloadUrl: mongodbUrl('https://www.mongodb.com/try/download/compass'),
+      });
     });
     return () => {
       gone = true;
-      unmount();
+      handle?.unmount();
     };
+  });
+
+  // the site's Light/Dark toggle also switches Compass
+  $effect(() => {
+    handle?.setDarkMode(isDark());
   });
 </script>
 

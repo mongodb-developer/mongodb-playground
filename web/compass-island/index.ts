@@ -22,10 +22,20 @@ export interface IslandOptions {
   downloadUrl?: string;
 }
 
-/** Mount the island into `el`. Returns a function that unmounts it. */
-export function mount(el: HTMLElement, opts: IslandOptions = {}): () => void {
-  const app = svelteMount(CompassPage, { target: el, props: { limits: opts.limits ?? null, darkMode: opts.darkMode ?? false, downloadUrl: opts.downloadUrl ?? '' } });
-  return () => {
-    void unmount(app);
+/** A mounted island: follow the site theme, or remove it. */
+export interface IslandHandle {
+  setDarkMode(dark: boolean): void;
+  unmount(): void;
+}
+
+/** Mount the island into `el`. */
+export function mount(el: HTMLElement, opts: IslandOptions = {}): IslandHandle {
+  const app = svelteMount(CompassPage, {
+    target: el,
+    props: { limits: opts.limits ?? null, darkMode: opts.darkMode ?? false, downloadUrl: opts.downloadUrl ?? '' },
+  });
+  return {
+    setDarkMode: (dark) => app.setDarkMode(dark),
+    unmount: () => void unmount(app),
   };
 }
