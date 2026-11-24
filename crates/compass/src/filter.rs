@@ -74,9 +74,15 @@ const STRIPPED: &[&str] = &[
     "apiDeprecationErrors",
     "writeConcern",
     "readConcern",
+    // Retryable writes: drivers add these once the handshake advertises sessions. Without them every write still runs
+    // once; only the server-side de-duplication of a retried write is lost, which nothing here needs.
+    "txnNumber",
+    "stmtId",
+    "stmtIds",
 ];
 
-const SESSION_KEYS: &[&str] = &["txnNumber", "autocommit", "startTransaction", "stmtId"];
+/// Multi-document transactions are refused.
+const TRANSACTION_KEYS: &[&str] = &["autocommit", "startTransaction"];
 
 /// Same list the runner uses for user-declared indexes (`validate.rs`), plus `key`.
 const INDEX_FIELDS: &[&str] = &[
@@ -235,9 +241,9 @@ impl Filter {
         if let Some(reply) = local_reply(&name) {
             return Ok(Action::Local(reply));
         }
-        if let Some(k) = SESSION_KEYS.iter().find(|k| cmd.contains_key(**k)) {
+        if let Some(k) = TRANSACTION_KEYS.iter().find(|k| cmd.contains_key(**k)) {
             return Err(Rejection::bad(format!(
-                "`{k}`: transactions and retryable writes are not available in Compass Online"
+                "`{k}`: transactions are not available in Compass Online"
             )));
         }
         let db = cmd.get_str("$db").unwrap_or(VISIBLE_DB).to_string();
@@ -427,8 +433,9 @@ fn coll_arg(cmd: &Document, name: &str) -> Result<String, Rejection> {
     Ok(c.to_string())
 }
 
-/// Replies the proxy gives itself. The handshake advertises a standalone, writable server with no compression, no
-/// sessions and no authentication, so a driver needs no credentials and sends nothing the filter would have to strip.
+/// Replies the proxy gives itself. The handshake advertises a standalone, writable server with no compression and no
+/// authentication, so a driver needs no credentials. It does advertise sessions (Compass starts explicit ones), so
+/// drivers add `lsid` and `txnNumber`, which the filter strips before the command runs.
 fn local_reply(name: &str) -> Option<Document> {
     Some(match name {
         "hello" | "isMaster" | "ismaster" => doc! {
@@ -440,6 +447,7 @@ fn local_reply(name: &str) -> Option<Document> {
             "maxWriteBatchSize": 100_000,
             "localTime": DateTime::now(),
             "connectionId": 1,
+            "logicalSessionTimeoutMinutes": 30,
             "minWireVersion": 0,
             "maxWireVersion": 21,
             "readOnly": false,
@@ -479,18 +487,14 @@ mod tests {
     }
 
     #[test]
-    fn the_handshake_is_answered_locally_and_advertises_no_sessions_compression_or_auth() {
+    fn the_handshake_is_answered_locally_and_advertises_sessions_but_no_compression_or_auth() {
         for n in ["hello", "isMaster", "ismaster"] {
             let Action::Local(d) = f().plan(doc! { n: 1, "$db": "admin" }).unwrap() else {
                 panic!("{n}")
             };
             assert_eq!(d.get_bool("isWritablePrimary"), Ok(true));
-            for k in [
-                "compression",
-                "logicalSessionTimeoutMinutes",
-                "setName",
-                "saslSupportedMechs",
-            ] {
+            assert_eq!(d.get_i32("logicalSessionTimeoutMinutes"), Ok(30), "{n}");
+            for k in ["compression", "setName", "saslSupportedMechs"] {
                 assert!(!d.contains_key(k), "{n}: {k}");
             }
         }
@@ -566,11 +570,11 @@ mod tests {
     }
 
     #[test]
-    fn driver_session_fields_are_stripped_and_transactions_refused() {
+    fn driver_session_and_retry_fields_are_stripped_and_transactions_refused() {
         let p = run(doc! {
             "find": "people", "$db": VISIBLE_DB, "lsid": { "id": 1 }, "$clusterTime": { "t": 1 },
             "$readPreference": { "mode": "primary" }, "writeConcern": { "w": "majority" },
-            "readConcern": { "level": "majority" }, "apiVersion": "1",
+            "readConcern": { "level": "majority" }, "apiVersion": "1", "txnNumber": 3_i64, "stmtIds": [ 0 ],
         });
         for k in [
             "lsid",
@@ -580,10 +584,12 @@ mod tests {
             "writeConcern",
             "readConcern",
             "apiVersion",
+            "txnNumber",
+            "stmtIds",
         ] {
             assert!(!p.command.contains_key(k), "{k}");
         }
-        for k in ["txnNumber", "autocommit", "startTransaction", "stmtId"] {
+        for k in ["autocommit", "startTransaction"] {
             assert_eq!(
                 refused(doc! { "find": "people", "$db": VISIBLE_DB, k: 1 }).code_name,
                 "BadValue",

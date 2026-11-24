@@ -165,7 +165,16 @@ test('the Compass interface loads and connects through the proxy (when the bundl
   await expect(ui.getByText('Playground sandbox')).toBeVisible({ timeout: 30000 });
   // only the one saved connection exists, and none can be added
   await expect(ui.getByText('Add new connection')).toHaveCount(0);
-  await ui.getByText('Playground sandbox').first().click();
+  await ui.getByTestId('playground-sandbox').click();
+  await ui.getByRole('button', { name: /^connect$/i }).click();
   // connected: the proxy lists its one database
-  await expect(ui.getByText('playground', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  await ui.getByTestId('playground-sandbox.playground').click({ timeout: 30000 });
+  // create a collection, and only the tabs the proxy can serve are there
+  await ui.getByRole('button', { name: 'Create collection' }).last().click();
+  await page.getByRole('dialog').getByRole('textbox').first().fill('people');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create Collection' }).click();
+  await expect(ui.getByText('This collection has no data')).toBeVisible({ timeout: 30000 });
+  for (const tab of ['Documents', 'Aggregations', 'Indexes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toBeVisible();
+  for (const tab of ['Schema', 'Validation', 'Global Writes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toHaveCount(0);
+});
 });
