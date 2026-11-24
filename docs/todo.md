@@ -23,6 +23,46 @@ Open work, newest decisions first. Cross items off (or delete them) when they sh
 - [x] Done today: Cloud Armor stage 1 is enforcing and verified (direct request `403`, site healthy, no real traffic
   denied, the Cloud Scheduler rollup job still succeeds).
 
+## 0b. MongoDB Compass Online (limited version, behind `FEATURE_COMPASS`, off in production)
+
+Built and working locally on `feature/compass-online` (see `docs/adr/0001-compass-licensing.md`). Only what is still open:
+
+**Before it can be turned on in production**
+- [ ] **Legal go/no-go (SSPL section 13).** Ask MongoDB legal or open-source counsel, ideally for explicit permission, whether
+  hosting Compass reaches the rest of the service stack. If it does: publish the stack under the SSPL (a single author can
+  relicense everything), or drop Compass and build a Compass-like UI on the existing API. Record the answer in the ADR.
+- [ ] **Security review of the proxy** (`crates/compass`): adversarial and fuzz tests of the wire parser (`wire.rs`, `mux.rs`)
+  and the command filter (`filter.rs`), since the filter is the only wall between a client and the rest of the cluster.
+- [ ] **A database user of its own** for the proxy: create it in Atlas (Terraform), store `MONGODB_COMPASS_URI` in Secret
+  Manager and wire it into the runtime module. Today the proxy falls back to the runner's user, which is not scoped to one database.
+- [ ] **`buildInfo` is forwarded** and returns the real server version and build details. Answer it locally (a fixed reply) or
+  filter the fields.
+- [ ] **A broader "no connection string" test:** grep the built `web/dist`, the OpenAPI document and the Markdown pages for
+  `mongodb://` and `mongodb+srv://` (only `/api/v1/limits` is checked today).
+- [ ] **Rollout:** enable `feature_compass` in dev, then staging, then production, in that order.
+
+**Not verified yet**
+- [ ] **Browser tests:** confirm the Compass e2e test passes (it was written from hand-driven clicks) and the flag-off run
+  too; run the `mobile` project for `/compass` (the layout is untested on a phone).
+- [ ] **Image build with the bundle:** `docker build --build-arg BUILD_COMPASS=1` and Cloud Build with `_BUILD_COMPASS=1`
+  have never run (Node 24 base image, build time, image size). The `licence-check` Cloud Build step has not run in the real pipeline.
+- [ ] **Session ends:** let a session expire and check the red timer state, and that the database is dropped after the idle limit,
+  the 30-minute limit, and 2 minutes after a closed tab (the refresh-keeps-the-sandbox path and Reset are verified).
+- [ ] **Usage stats end to end:** run with stats on and confirm `compass_session_start`, `compass_session_resume`,
+  `compass_session`, `compass_busy` and the page events land in the events collection; add them to a dashboard or the rollup.
+- [ ] **Compass features through the UI:** Aggregations and Indexes tabs, the 256-document and 3-index limits, and the
+  "Data Modeling" sidebar entry (untested; hide it if it misbehaves).
+- [ ] **`scripts/third-party-licenses.sh`** (needs `cargo-about`) has never been run.
+
+**Improvements**
+- [ ] **Auto-connect after a refresh.** The session survives a refresh but Compass starts disconnected; connect to the saved
+  connection automatically.
+- [ ] **Maintenance:** a routine to bump the pinned Compass commit (`web/compass-island/NOTICE`), rebuild with
+  `compass-web.patch` and check the patch still applies; consider a Dependabot-style reminder.
+- [ ] **Sidebar label:** "MongoDB Compass Online" plus the LIMITED badge wraps to three lines; shorten it.
+- [ ] **Atlas Search and Vector Search** are refused with a pointer to the playground; decide whether to support them later
+  (needs the proxy to allow `createSearchIndexes` with the playground's search-index limits).
+
 ## 1. Turn on the Cloud Armor origin lock (two stages)
 
 **Status:** stage 1 is ON (applied 2026-11-23): requests without our secret `X-Origin-Key` get `403` at the load
