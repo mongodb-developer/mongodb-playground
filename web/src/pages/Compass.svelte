@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { site } from '../lib/site.svelte';
+  import { mongodbUrl, site } from '../lib/site.svelte';
   import { isDark } from '../lib/ui.svelte';
 
   // The whole page lives in the Compass island (SSPL-1.0), a separate lazy chunk fetched only here. This file is just
@@ -11,7 +11,12 @@
     let unmount = () => {};
     let gone = false;
     import('../../compass-island').then((m) => {
-      if (!gone) unmount = m.mount(host, { limits: site.limits, darkMode: isDark() });
+      if (!gone) unmount = m.mount(host, {
+          limits: site.limits,
+          darkMode: isDark(),
+          // the free desktop app, with the project's UTM parameters (the island must not build mongodb.com links itself)
+          downloadUrl: mongodbUrl('https://www.mongodb.com/try/download/compass'),
+        });
     });
     return () => {
       gone = true;

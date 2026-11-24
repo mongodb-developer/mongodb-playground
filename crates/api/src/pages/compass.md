@@ -11,6 +11,9 @@ the deployment was built with it; what it does may change. It is shown only when
 (`limits.features.compass`). Agents: there is no MCP tool for it; use `run_query` and the REST API. A **Reset sandbox**
 button on the page deletes everything created in the sandbox and starts again.
 
+For the full experience, with your own databases and every feature, download the free
+[MongoDB Compass desktop app](https://www.mongodb.com/try/download/compass).
+
 ## What you can do
 
 - Browse, filter, insert, edit and delete documents (Documents tab).

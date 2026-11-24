@@ -18,11 +18,13 @@ export interface IslandLimits {
 export interface IslandOptions {
   limits?: IslandLimits | null;
   darkMode?: boolean;
+  /** Link to download the free MongoDB Compass desktop app, already carrying the UTM parameters. */
+  downloadUrl?: string;
 }
 
 /** Mount the island into `el`. Returns a function that unmounts it. */
 export function mount(el: HTMLElement, opts: IslandOptions = {}): () => void {
-  const app = svelteMount(CompassPage, { target: el, props: { limits: opts.limits ?? null, darkMode: opts.darkMode ?? false } });
+  const app = svelteMount(CompassPage, { target: el, props: { limits: opts.limits ?? null, darkMode: opts.darkMode ?? false, downloadUrl: opts.downloadUrl ?? '' } });
   return () => {
     void unmount(app);
   };

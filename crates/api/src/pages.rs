@@ -752,6 +752,8 @@ mod tests {
         );
         assert!(body.contains("# MongoDB Compass Online") && body.contains("Work in progress"));
         assert!(!body.contains("mongodb://") && !body.contains("mongodb+srv://"));
+        // the link to the free desktop app carries the UTM parameters
+        assert!(body.contains("https://www.mongodb.com/try/download/compass?utm_campaign=devrel"));
         // on, but HTML is still the plain app shell (the page is noindex, so it is not prerendered)
         let (p, body) = call_with(true, "/compass", None).await;
         assert_eq!(p.headers[header::CONTENT_TYPE], "text/html");

@@ -5,7 +5,11 @@
   import { checkProxy, type ProxyStatus } from './proxy';
   import type { IslandLimits } from './index';
 
-  let { limits = null, darkMode = false }: { limits?: IslandLimits | null; darkMode?: boolean } = $props();
+  let {
+    limits = null,
+    darkMode = false,
+    downloadUrl = '',
+  }: { limits?: IslandLimits | null; darkMode?: boolean; downloadUrl?: string } = $props();
 
   let status = $state<ProxyStatus | null>(null);
   let failure = $state('');
@@ -58,6 +62,11 @@
         A throwaway sandbox database with the playground's limits. What it does may change.
       {/if}
     </div>
+    {#if downloadUrl}
+      <a class="download" href={downloadUrl} target="_blank" rel="noopener" data-testid="compass-download">
+        Get the free desktop app ↗
+      </a>
+    {/if}
     <button class="reset" type="button" onclick={reset} data-testid="compass-reset" title="Delete everything in the sandbox and start again">
       Reset sandbox
     </button>
@@ -70,6 +79,12 @@
         MongoDB Compass, the GUI for MongoDB, in your browser, running against the same throwaway sandbox as the playground.
         Use <strong>Reset sandbox</strong> to delete everything you created and start again.
       </p>
+      {#if downloadUrl}
+        <p>
+          For the full experience, with your own databases and every feature,
+          <a href={downloadUrl} target="_blank" rel="noopener">download the free MongoDB Compass desktop app ↗</a>.
+        </p>
+      {/if}
 
       <h2>What you can do</h2>
       <ul>
@@ -173,10 +188,41 @@
     padding: 0.3rem 0.7rem;
     font-size: 0.85rem;
   }
+  /* the notes are easy to miss, so the toggle is bold, coloured and boxed like a button */
   .about summary {
+    display: inline-block;
     cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--accent, #00684a);
+    border: 1px solid var(--accent, #00684a);
+    background: color-mix(in srgb, var(--accent, #00684a) 10%, transparent);
+    border-radius: 8px;
+    padding: 0.3rem 0.75rem;
+  }
+  .about summary::before {
+    content: '▸ ';
+  }
+  .about[open] summary::before {
+    content: '▾ ';
+  }
+  .about summary:hover {
+    background: color-mix(in srgb, var(--accent, #00684a) 18%, transparent);
+  }
+  .about[open] summary {
+    margin-bottom: 0.4rem;
+  }
+  .download {
     font-size: 0.85rem;
-    color: var(--muted, #64748b);
+    font-weight: 600;
+    padding: 0.3rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--accent, #00684a);
+    color: var(--accent, #00684a);
+    text-decoration: none;
+  }
+  .download:hover {
+    background: color-mix(in srgb, var(--accent, #00684a) 10%, transparent);
   }
   .reset {
     margin-left: auto;

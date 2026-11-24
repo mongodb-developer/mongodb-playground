@@ -140,6 +140,11 @@ test('MongoDB Compass Online page follows the FEATURE_COMPASS flag and says it i
   await expect(page.getByRole('heading', { name: 'MongoDB Compass Online' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Work in progress');
   await expect(page.getByText('licensed under the SSPL v1')).toBeVisible();
+  // the free desktop app, with the UTM parameters
+  const download = await page.getByTestId('compass-download').getAttribute('href');
+  expect(download).toContain('mongodb.com/try/download/compass');
+  expect(new URL(download!).searchParams.get('utm_campaign')).toBe('devrel');
+  expect(new URL(download!).searchParams.get('utm_content')).toBe('mongodb-playground');
   // the page really talks to the proxy: handshake, ping, a collection listing, and a refused command
   const proxy = page.getByTestId('compass-proxy');
   await expect(proxy).toContainText('Connected', { timeout: 15000 });
