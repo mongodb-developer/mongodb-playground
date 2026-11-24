@@ -35,9 +35,10 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
   framing, the command filter and the database-name rewrite (`src/fuzz_tests.rs`, `tests/deep_nesting.rs`; CI runs them at
   20000 iterations); they already found and fixed a stack overflow on deeply nested messages. The filter is still the only wall
   between a client and the rest of the cluster, so someone should attack it by hand.
-- [ ] **A database user of its own** for the proxy: create it in Atlas (Terraform), store `MONGODB_COMPASS_URI` in Secret
-  Manager and wire it into the runtime module. Today the proxy falls back to the runner's user, which is not scoped to one database.
-- [ ] **Rollout:** enable `feature_compass` in dev, then staging, then production, in that order.
+- [ ] **A database user of its own** for the proxy: drafted in Terraform (`feature_compass` creates user `pg-compass`, custom role,
+  secret `mongodb-compass-uri`, env `MONGODB_COMPASS_URI`). Still to do: `scripts/tf.sh plan` (`terraform validate` could not run in
+  the sandbox), apply, and check the role with empty database/collection names against Atlas (`VERIFY` in `infra/modules/atlas/main.tf`).
+- [ ] **Rollout:** dev, then staging, then production, following `docs/adr/0002-compass-online-rollout.md`.
 
 **Not verified yet**
 - [ ] **Full database suite and the smoke test's no-credentials check:** `scripts/test-with-atlas-local.sh` stalled in the core
@@ -49,11 +50,9 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
   `compass_session`, `compass_busy` and the page events land in the events collection; add them to a dashboard or the rollup.
 - [ ] **Compass features through the UI:** Aggregations and Indexes tabs, the 256-document and 3-index limits, and the
   "Data Modeling" sidebar entry (untested; hide it if it misbehaves).
-- [ ] **`scripts/third-party-licenses.sh`** (needs `cargo-about`) has never been run.
 
 **Improvements**
-- [ ] **Maintenance:** a routine to bump the pinned Compass commit (`web/compass-island/NOTICE`), rebuild with
-  `compass-web.patch` and check the patch still applies; consider a Dependabot-style reminder.
+- [ ] **Maintenance:** `web/compass-island/bump-compass.sh` bumps the pinned Compass commit and checks the patch; run it now and then (no automatic reminder yet).
 - [ ] **Atlas Search and Vector Search** are refused with a pointer to the playground; decide whether to support them later
   (needs the proxy to allow `createSearchIndexes` with the playground's search-index limits).
 
