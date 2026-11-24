@@ -121,7 +121,7 @@ test('"Which one should I use?" links jump to their option, and links read as wo
   await expect(page.locator('#atlas-free a', { hasText: 'Register for Atlas' })).toBeVisible();
 });
 
-test('Compass Online page follows the FEATURE_COMPASS flag and says it is work in progress', async ({ page, request }) => {
+test('MongoDB Compass Online page follows the FEATURE_COMPASS flag and says it is work in progress', async ({ page, request }) => {
   const limits = await (await request.get('/api/v1/limits')).json();
   const on = limits.features?.compass === true;
   const nav = page.getByRole('navigation', { name: 'Site' });
@@ -136,8 +136,8 @@ test('Compass Online page follows the FEATURE_COMPASS flag and says it is work i
   }
   await nav.getByRole('link', { name: /Compass/ }).click();
   await expect(page).toHaveURL(/\/compass$/);
-  await expect(page).toHaveTitle(/Compass Online/);
-  await expect(page.getByRole('heading', { name: 'Compass Online' })).toBeVisible();
+  await expect(page).toHaveTitle(/MongoDB Compass Online/);
+  await expect(page.getByRole('heading', { name: 'MongoDB Compass Online' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Work in progress');
   await expect(page.getByText('licensed under the SSPL v1')).toBeVisible();
   // the page really talks to the proxy: handshake, ping, a collection listing, and a refused command

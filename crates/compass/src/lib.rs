@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: SSPL-1.0
-//! Compass Online, server half. WORK IN PROGRESS, behind the `FEATURE_COMPASS` flag.
+//! MongoDB Compass Online, server half. WORK IN PROGRESS, behind the `FEATURE_COMPASS` flag.
 //!
 //! `GET /api/v1/compass/ws` upgrades to a WebSocket that tunnels MongoDB wire-protocol connections, in the framing the
 //! Compass web client uses (see `mux.rs`). The browser never talks to MongoDB: each command is decoded, cleared by the same rules as the playground

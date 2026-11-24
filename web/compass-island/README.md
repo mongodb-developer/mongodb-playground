@@ -2,7 +2,7 @@
 
 > **Work in progress.** Behind the `FEATURE_COMPASS` flag. The Compass interface is built from upstream on demand, never committed.
 
-This directory and `crates/compass` (the server half) hold **all** the code for Compass Online, and it is **SSPL-1.0**. Everything
+This directory and `crates/compass` (the server half) hold **all** the code for MongoDB Compass Online, and it is **SSPL-1.0**. Everything
 else in the repository is Apache-2.0.
 
 What is here: `CompassPage.svelte` (the page), `compass.ts` (loads the Compass bundle into it and saves the one sandbox

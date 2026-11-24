@@ -2,7 +2,7 @@
 # Order: gate on lint and tests first, then build, push and deploy the
 # exact commit SHA (never :latest, which Cloud Run does not re-pull without a new revision).
 steps:
-  # 0. Licences: the SSPL-1.0 code for Compass Online (crates/compass, web/compass-island) must stay apart from the
+  # 0. Licences: the SSPL-1.0 code for MongoDB Compass Online (crates/compass, web/compass-island) must stay apart from the
   #    Apache-2.0 rest of the repository. Fast, so it runs first and blocks the image build.
   - id: licence-check
     name: 'debian:bookworm-slim'
@@ -70,7 +70,7 @@ steps:
       - Dockerfile.api
       - --cache-from
       - ${_IMAGE}:latest
-      # "1" also builds the Compass Online bundle into the image (SSPL-1.0; see web/compass-island/). Off by default.
+      # "1" also builds the MongoDB Compass Online bundle into the image (SSPL-1.0; see web/compass-island/). Off by default.
       - --build-arg
       - BUILD_COMPASS=${_BUILD_COMPASS}
       - -t

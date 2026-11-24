@@ -1,10 +1,10 @@
-# ADR 0001: Compass Online and licensing
+# ADR 0001: MongoDB Compass Online and licensing
 
 Status: accepted for the flagged, work-in-progress feature; **open** for enabling it in production. Not legal advice.
 
 ## Context
 
-We want a Compass Online page: MongoDB Compass in the browser, running against the playground's sandbox with every existing
+We want a MongoDB Compass Online page: MongoDB Compass in the browser, running against the playground's sandbox with every existing
 limit enforced and the connection string never exposed. Compass (`@mongodb-js/compass-web`) is licensed under the SSPL v1.
 This repository is Apache-2.0 and public.
 
@@ -15,7 +15,7 @@ extend the licence to the other parts.
 
 ## Decision
 
-1. The **whole Compass Online feature is SSPL-1.0**, and nothing else is: `crates/compass` (the server-side filtering proxy) and
+1. The **whole MongoDB Compass Online feature is SSPL-1.0**, and nothing else is: `crates/compass` (the server-side filtering proxy) and
    `web/compass-island` (the page). The repository stays Apache-2.0 otherwise. This puts the code that offers Compass as a service
    under the licence that governs it, instead of arguing that the service falls outside section 13.
 2. Each of the two directories has its own SSPL `LICENSE`, a `NOTICE` naming the upstream commit, and an SPDX header on every

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: SSPL-1.0
 //
-// Talks to the Compass Online proxy over a WebSocket, in the tunnel framing and wire protocol the Compass web client
+// Talks to the MongoDB Compass Online proxy over a WebSocket, in the tunnel framing and wire protocol the Compass web client
 // uses, to prove the path works end to end: handshake, ping, and a collection listing on the session's own database.
 // The connection string is never involved: the browser only ever sees the proxy's answers.
 

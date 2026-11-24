@@ -20,4 +20,14 @@
   });
 </script>
 
-<div bind:this={host}></div>
+<div class="host" bind:this={host}></div>
+
+<style>
+  /* fills the content area (see App.svelte: the page does not scroll, Compass scrolls its own panels) */
+  .host {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+</style>

@@ -150,7 +150,7 @@ put vectors in your documents.
   createSearchIndex({mappings: {dynamic: true}})                       // Atlas Search
   createSearchIndex("vec", "vectorSearch", {fields: [{type: "vector", path: "e", numDimensions: 3, similarity: "cosine"}]})
 
-## Compass Online (work in progress; a feature flag, OFF unless the deployment enables it)
+## MongoDB Compass Online (work in progress; a feature flag, OFF unless the deployment enables it)
 
 limits.features.compass says whether the web UI shows a /compass page and whether GET /api/v1/compass/ws exists (404
 when off). The endpoint is a WebSocket that tunnels MongoDB wire-protocol connections (the framing of the Compass web client) for the

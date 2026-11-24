@@ -750,7 +750,7 @@ mod tests {
             p.headers[header::CONTENT_TYPE],
             "text/markdown; charset=utf-8"
         );
-        assert!(body.contains("# Compass Online") && body.contains("Work in progress"));
+        assert!(body.contains("# MongoDB Compass Online") && body.contains("Work in progress"));
         assert!(!body.contains("mongodb://") && !body.contains("mongodb+srv://"));
         // on, but HTML is still the plain app shell (the page is noindex, so it is not prerendered)
         let (p, body) = call_with(true, "/compass", None).await;

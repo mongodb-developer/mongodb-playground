@@ -29,7 +29,7 @@ scripts/e2e.sh
 - If you change an API, update `crates/api/src/openapi.json`, `crates/api/src/llms.txt` and the MCP tools together.
 - Keep pull requests focused, and say what you verified and what you did not.
 - Do not include credentials, connection strings or Terraform state.
-- This project is Apache-2.0, except Compass Online (SSPL-1.0), which lives only in `crates/compass` and `web/compass-island/`
+- This project is Apache-2.0, except MongoDB Compass Online (SSPL-1.0), which lives only in `crates/compass` and `web/compass-island/`
   (SPDX header on every file there). Never copy code between those directories and the rest. Run
   `scripts/check-compass-isolation.sh` if you touch that area; the pre-commit hook and Cloud Build run it too.
 

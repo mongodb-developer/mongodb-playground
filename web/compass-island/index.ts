@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: SSPL-1.0
 //
-// Compass Online island. WORK IN PROGRESS: the page shows the sandbox proxy check; the Compass interface itself is not
+// MongoDB Compass Online island. WORK IN PROGRESS: the page shows the sandbox proxy check; the Compass interface itself is not
 // here yet. The rest of the app (Apache-2.0) talks to this directory only through `mount()` below, and loads it with a
 // dynamic import so it is a separate lazy chunk. See README.md and NOTICE in this directory before adding anything here.
 

@@ -67,7 +67,7 @@
   <aside class="sidebar" aria-label="Navigation"><Sidebar /></aside>
   <button class="backdrop" aria-label="Close the menu" tabindex="-1" onclick={() => (ui.drawer = false)}></button>
 
-  <main id="content" class="content" class:playground={isPlayground(route.path)}>
+  <main id="content" class="content" class:playground={isPlayground(route.path)} class:fill={route.path === '/compass'}>
     {#if isPlayground(route.path)}
       <Playground />
     {:else if route.path === '/docs/quickstart'}
@@ -89,7 +89,6 @@
       <!-- wait for /limits, so a flagged-on page does not flash "not found" -->
     {:else if route.path === '/compass' && compassOn}
       <Compass />
-      <Footer />
     {:else}
       <div class="page">
         <h1>Page not found</h1>
@@ -175,7 +174,8 @@
     min-width: 0;
     overflow-y: auto;
   }
-  .content.playground {
+  .content.playground,
+  .content.fill {
     overflow: hidden;
     display: flex;
     flex-direction: column;

@@ -1,9 +1,9 @@
 ---
-title: Compass Online (work in progress) | MongoDB Playground
+title: MongoDB Compass Online (work in progress) | MongoDB Playground
 description: Work in progress: MongoDB Compass in the browser, running against the playground sandbox.
 ---
 
-# Compass Online
+# MongoDB Compass Online
 
 **Work in progress.** MongoDB Compass, running in the page against a throwaway sandbox database, through a filtering proxy
 (`GET /api/v1/compass/ws`, a WebSocket that tunnels MongoDB wire-protocol connections). The interface is only present when
@@ -24,6 +24,6 @@ Compass will run under every limit the playground has today, enforced on the ser
 
 ## Licence
 
-The Compass Online code (the page and its server-side proxy) is licensed under the SSPL v1; Compass is © MongoDB, Inc.
+The MongoDB Compass Online code (the page and its server-side proxy) is licensed under the SSPL v1; Compass is © MongoDB, Inc.
 The rest of MongoDB Playground is Apache-2.0. See THIRD_PARTY_LICENSES.md in the
 [repository](https://github.com/desteves/mongodb-playground).

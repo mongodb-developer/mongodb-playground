@@ -256,7 +256,7 @@ pub fn client_key(headers: &HeaderMap) -> String {
 
 /// What a request costs. Only POSTs that do work are limited; reads and discovery are free.
 pub fn cost(method: &Method, path: &str) -> f64 {
-    // Opening a Compass Online session (the WebSocket upgrade is a GET) costs like a run.
+    // Opening a MongoDB Compass Online session (the WebSocket upgrade is a GET) costs like a run.
     if method == Method::GET && path == playground_compass::WS_PATH {
         return 1.0;
     }

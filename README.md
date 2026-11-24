@@ -140,7 +140,7 @@ single-operation form (`mode`/`collection`/`query`) still works; see `/llms.txt`
   browsers that pass Cloudflare Turnstile, and Cloudflare rate limits and Cloud Armor in front.
 - **Config (env):** `MONGODB_URI`, `MONGODB_SAMPLE_URI`, `MONGODB_SHARES_URI`, `STATS_MONGODB_URI`, `SHARES_DB`,
   `STATS_DB`, `STATS_SALT`, `STATS_DISABLED`, `PUBLIC_URL` (builds the links in the Markdown pages and `llms.txt`),
-  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `FEATURE_COMPASS` (work-in-progress Compass Online, off by default; the Terraform variable is `feature_compass`), `MONGODB_COMPASS_URI` (optional database user of its own for it), `WEB_DIR`, `APP_ENV`,
+  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `FEATURE_COMPASS` (work-in-progress MongoDB Compass Online, off by default; the Terraform variable is `feature_compass`), `MONGODB_COMPASS_URI` (optional database user of its own for it), `WEB_DIR`, `APP_ENV`,
   `INTERNAL_TOKEN` (enables `POST /internal/jobs/sweep`, `/internal/jobs/rollup` and `DELETE /internal/shares/<id>`), `SHARES_MAX_TOTAL`, `SHARES_PER_CLIENT_PER_DAY`, `MONGODB_ADMIN_URI` (only for `api seed-examples`), `PORT`, `LOG_JSON`,
   `RATE_BASIC_BURST`, `RATE_BASIC_PER_SEC`, `RATE_VERIFIED_BURST`, `RATE_VERIFIED_PER_SEC`, `TURNSTILE_SITE_KEY`,
   `TURNSTILE_SECRET`, `SESSION_SECRET`.
@@ -214,7 +214,7 @@ Security notes for contributors:
 
 ## Licensing
 
-MongoDB Playground is Apache-2.0 (`LICENSE`), **except the work-in-progress Compass Online feature, which is SSPL-1.0**
+MongoDB Playground is Apache-2.0 (`LICENSE`), **except the work-in-progress MongoDB Compass Online feature, which is SSPL-1.0**
 (behind `FEATURE_COMPASS`, off by default). All of that feature's code lives in two directories, each with its own
 `LICENSE` and `NOTICE`: `crates/compass` (the filtering WebSocket proxy) and `web/compass-island` (the page, loaded as a
 separate lazy chunk). `scripts/check-compass-isolation.sh` keeps SSPL code inside them and Apache code out of them; Cloud Build

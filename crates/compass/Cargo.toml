@@ -1,6 +1,6 @@
 [package]
 name = "playground-compass"
-description = "Filtering MongoDB wire-protocol proxy behind Compass Online (work in progress, feature flag FEATURE_COMPASS)"
+description = "Filtering MongoDB wire-protocol proxy behind MongoDB Compass Online (work in progress, feature flag FEATURE_COMPASS)"
 version.workspace = true
 edition.workspace = true
 # Not the workspace licence: everything for the Compass feature is SSPL-1.0 (see LICENSE, NOTICE and

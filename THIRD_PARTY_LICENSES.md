@@ -1,8 +1,8 @@
 # Third-party licences
 
-MongoDB Playground is licensed under Apache-2.0 (see `LICENSE`), except the Compass Online feature below.
+MongoDB Playground is licensed under Apache-2.0 (see `LICENSE`), except the MongoDB Compass Online feature below.
 
-## Compass Online (SSPL-1.0)
+## MongoDB Compass Online (SSPL-1.0)
 
 - Location: `crates/compass` (server: filtering WebSocket proxy) and `web/compass-island` (browser page) only. Each has its
   own `LICENSE` (SSPL v1) and `NOTICE`, and every source file there starts with `SPDX-License-Identifier: SSPL-1.0`.

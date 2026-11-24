@@ -1,7 +1,7 @@
 {
   "name": "playground-compass-island",
   "private": true,
-  "description": "Compass Online page (SSPL-1.0, with crates/compass the only SSPL code in this repository). Loaded lazily by the /compass page.",
+  "description": "MongoDB Compass Online page (SSPL-1.0, with crates/compass the only SSPL code in this repository). Loaded lazily by the /compass page.",
   "license": "SSPL-1.0",
   "version": "0.0.0",
   "type": "module",

@@ -34,7 +34,7 @@ use tracing_subscriber::EnvFilter;
 pub(crate) struct Features {
     /// Query Atlas's sample datasets read-only (`FEATURE_SAMPLE_DATA=1`).
     pub sample_data: bool,
-    /// Show the work-in-progress Compass Online page (`FEATURE_COMPASS=1`). Placeholder only: no
+    /// Show the work-in-progress MongoDB Compass Online page (`FEATURE_COMPASS=1`). Placeholder only: no
     /// endpoint connects a browser to MongoDB yet.
     pub compass: bool,
 }
@@ -225,7 +225,7 @@ async fn main() {
         }
     });
 
-    // Compass Online (work in progress): the filtering WebSocket proxy exists only while FEATURE_COMPASS is on. It uses
+    // MongoDB Compass Online (work in progress): the filtering WebSocket proxy exists only while FEATURE_COMPASS is on. It uses
     // its own database user when MONGODB_COMPASS_URI is set; the URI is never sent to a client.
     let compass = if state.features.compass {
         let client = match env("MONGODB_COMPASS_URI") {
@@ -1044,7 +1044,7 @@ mod cache_tests {
         assert!(CSP.contains("script-src 'self' https://challenges.cloudflare.com"));
         assert!(CSP.contains("frame-ancestors 'none'") && CSP.contains("object-src 'none'"));
         assert!(!CSP.contains("unsafe-eval") && !CSP.contains("script-src 'unsafe-inline'"));
-        // Compass Online (behind a flag) runs MongoDB's query parser in a worker started from a blob: URL; workers are
+        // MongoDB Compass Online (behind a flag) runs MongoDB's query parser in a worker started from a blob: URL; workers are
         // the only thing this loosens, and scripts still must come from this origin
         assert!(CSP.contains("worker-src 'self' blob:"));
     }

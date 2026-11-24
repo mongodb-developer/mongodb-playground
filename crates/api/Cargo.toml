@@ -15,7 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 playground-core = { path = "../core" }
-# SSPL-1.0 (see crates/compass/LICENSE): everything for the Compass Online feature lives in this one crate.
+# SSPL-1.0 (see crates/compass/LICENSE): everything for the MongoDB Compass Online feature lives in this one crate.
 playground-compass = { path = "../compass" }
 axum.workspace = true
 serde.workspace = true

@@ -154,7 +154,7 @@ impl Rejection {
             13,
             "Unauthorized",
             message,
-            "Compass Online allows CRUD, aggregation, indexes and explain on one sandbox database. For anything else use POST /api/v1/run.",
+            "MongoDB Compass Online allows CRUD, aggregation, indexes and explain on one sandbox database. For anything else use POST /api/v1/run.",
         )
     }
     pub fn unavailable() -> Self {
@@ -243,13 +243,13 @@ impl Filter {
         }
         if let Some(k) = TRANSACTION_KEYS.iter().find(|k| cmd.contains_key(**k)) {
             return Err(Rejection::bad(format!(
-                "`{k}`: transactions are not available in Compass Online"
+                "`{k}`: transactions are not available in MongoDB Compass Online"
             )));
         }
         let db = cmd.get_str("$db").unwrap_or(VISIBLE_DB).to_string();
         if !ALLOWED.contains(&name.as_str()) {
             return Err(Rejection::denied(format!(
-                "`{name}` is not available in Compass Online"
+                "`{name}` is not available in MongoDB Compass Online"
             )));
         }
         let target = if name == "buildInfo" {
@@ -257,7 +257,7 @@ impl Filter {
         } else {
             if db != VISIBLE_DB {
                 return Err(Rejection::denied(format!(
-                    "database `{db}` is not available; Compass Online has one database, `{VISIBLE_DB}`"
+                    "database `{db}` is not available; MongoDB Compass Online has one database, `{VISIBLE_DB}`"
                 )));
             }
             Target::Session
@@ -282,7 +282,7 @@ impl Filter {
                 plan.collection = Some(coll_arg(&plan.command, name)?);
                 if let Some(k) = FIND_REFUSED.iter().find(|k| plan.command.contains_key(**k)) {
                     return Err(Rejection::bad(format!(
-                        "`{k}` is not available in Compass Online"
+                        "`{k}` is not available in MongoDB Compass Online"
                     )));
                 }
             }
@@ -375,7 +375,7 @@ impl Filter {
             }
             other => {
                 return Err(Rejection::denied(format!(
-                    "`{other}` is not available in Compass Online"
+                    "`{other}` is not available in MongoDB Compass Online"
                 )))
             }
         }
