@@ -85,15 +85,6 @@
         A throwaway sandbox database with the playground's limits. Nothing is saved or shareable: closing the tab or resetting deletes it.
       {/if}
     </div>
-    <div class="timer" class:warn={!over && (left < 120000 || idleLeft < 60000)} class:over data-testid="compass-timer" aria-live="polite">
-      {#if !timing}
-        Waiting for the sandbox connection… a session lasts 30 minutes, or 5 without a command.
-      {:else if over}
-        Session ended ({why === 'idle' ? 'no commands for 5 minutes' : why === 'closed' ? 'connection closed' : '30 minute limit'}). Reset sandbox to start a new one.
-      {:else}
-        Session ends in <strong>{clock(left)}</strong> · closes after <strong>{clock(idleLeft)}</strong> without a command
-      {/if}
-    </div>
   </header>
 
   <div class="toolbar">
@@ -111,6 +102,15 @@
         Get the free desktop app ↗
       </a>
     {/if}
+    <div class="timer" class:warn={!over && (left < 120000 || idleLeft < 60000)} class:over data-testid="compass-timer" aria-live="polite" title="A session ends after 30 minutes, or after 5 minutes without a command. Its data is deleted when it ends.">
+      {#if !timing}
+        Connecting to the sandbox…
+      {:else if over}
+        Session ended ({why === 'idle' ? 'idle for 5 minutes' : why === 'closed' ? 'connection closed' : '30 minute limit'}): reset to start a new one
+      {:else}
+        Ends in <strong>{clock(left)}</strong> · idle limit <strong>{clock(idleLeft)}</strong>
+      {/if}
+    </div>
     <button class="reset" type="button" onclick={reset} data-testid="compass-reset" title="Delete everything in the sandbox and start again">
       Reset sandbox
     </button>
@@ -250,6 +250,11 @@
     display: inline-flex;
     align-items: center;
   }
+  .toolbar > .timer {
+    display: block;
+    align-self: center;
+    white-space: nowrap;
+  }
   /* the notes are easy to miss, so the toggle is bold, coloured and boxed like a button */
   .notes-toggle {
     font: inherit;
@@ -278,8 +283,6 @@
     background: color-mix(in srgb, var(--accent, #00684a) 10%, transparent);
   }
   .timer {
-    flex-basis: 100%;
-    width: fit-content;
     font-size: 0.9rem;
     padding: 0.25rem 0.7rem;
     border: 1px solid var(--border, #cbd5e1);

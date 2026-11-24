@@ -169,7 +169,7 @@ test('the Compass interface loads and connects through the proxy (when the bundl
   const ui = page.getByTestId('compass-ui');
   await expect(ui.getByText('Playground sandbox')).toBeVisible({ timeout: 30000 });
   // the sandbox clock is shown: 30 minutes, 5 without a command
-  await expect(page.getByTestId('compass-timer')).toContainText(/Session ends in (29|30):/, { timeout: 30000 });
+  await expect(page.getByTestId('compass-timer')).toContainText(/Ends in (29|30):/, { timeout: 30000 });
   // only the one saved connection exists, and none can be added
   await expect(ui.getByText('Add new connection')).toHaveCount(0);
   await ui.getByTestId('playground-sandbox').click();
