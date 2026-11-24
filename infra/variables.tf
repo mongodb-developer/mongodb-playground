@@ -84,7 +84,7 @@ variable "feature_sample_data" {
 
 variable "feature_compass" {
   type        = bool
-  description = "Turns on FEATURE_COMPASS: the work-in-progress Compass Online page and its WebSocket endpoint (SSPL-licensed code, see docs/adr/0001-compass-licensing.md). Keep false in production until the licensing gate in that ADR is cleared."
+  description = "Turns on FEATURE_COMPASS: the limited MongoDB Compass Online page and its WebSocket endpoint (SSPL-licensed code, see docs/adr/0001-compass-licensing.md), and creates the proxy's own Atlas database user, custom role and Secret Manager secret (MONGODB_COMPASS_URI). Keep false in production until the licensing gate in that ADR is cleared and docs/adr/0002-compass-online-rollout.md is followed."
   default     = false
 }
 
