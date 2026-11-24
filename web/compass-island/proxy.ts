@@ -4,7 +4,7 @@
 // uses, to prove the path works end to end: handshake, ping, and a collection listing on the session's own database.
 // The connection string is never involved: the browser only ever sees the proxy's answers.
 
-import { decodeFrame, decodeReply, encodeFrame, encodeMsg, type Bsonish } from './wire';
+import { encodeFrame, encodeMsg, streamReply, type Bsonish } from './wire';
 
 export interface ProxyStatus {
   wireVersion: number;
@@ -39,9 +39,9 @@ function exchange(url: string, commands: Record<string, string | number>[], time
     };
     ws.onmessage = (e) => {
       try {
-        const { port, error, payload } = decodeFrame(e.data as ArrayBuffer);
-        if (error) throw new Error(error);
-        replies.set(port, decodeReply(payload).doc);
+        const reply = streamReply(e.data as ArrayBuffer);
+        if (!reply) return; // a countdown frame about the session, not an answer
+        replies.set(reply.port, reply.doc);
         if (replies.size === commands.length) {
           clearTimeout(timer);
           ws.close();

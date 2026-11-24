@@ -179,3 +179,14 @@ export function clock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
+
+/**
+ * The reply carried by a server frame, or null for a frame that carries none: the proxy also sends header-only frames about
+ * the session itself (the countdown, `dp` 0), which are not answers to a command. Throws if the proxy closed the stream.
+ */
+export function streamReply(buf: ArrayBuffer): { port: number; doc: { [k: string]: Bsonish } } | null {
+  const { port, error, payload } = decodeFrame(buf);
+  if (error) throw new Error(error);
+  if (port === 0 || payload.byteLength === 0) return null;
+  return { port, doc: decodeReply(payload).doc };
+}

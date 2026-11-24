@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: SSPL-1.0
 import { describe, expect, it } from 'vitest';
-import { clock, decodeFrame, decodeReply, encodeDoc, encodeFrame, encodeMsg, sessionTiming } from './wire';
+import { clock, decodeFrame, decodeReply, encodeDoc, encodeFrame, encodeMsg, sessionTiming, streamReply } from './wire';
 
 describe('wire', () => {
   it('encodes an OP_MSG exactly as the proxy expects (header, flags, kind 0, BSON body)', () => {
@@ -90,5 +90,24 @@ describe('wire', () => {
     expect(clock(61000)).toBe('1:01');
     expect(clock(999)).toBe('0:01');
     expect(clock(-5)).toBe('0:00');
+  });
+
+  it('does not mistake the countdown frame for a reply to a command', () => {
+    const header = (extra: object) => {
+      const b = encodeDoc({ v: 1, sa: 'localhost', sp: 0, da: 'localhost', dp: 0, sz: 0, ...extra } as never);
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    };
+    // header-only, addressed to no stream: ignored (this used to throw "Offset is outside the bounds of the DataView")
+    expect(streamReply(header({ sandbox: { endsInMs: 1000, idleInMs: 500 } }))).toBeNull();
+    // a real answer on stream 3 is returned
+    const wire = encodeMsg(3, { ok: 1 });
+    const body = new Uint8Array(wire);
+    const h = encodeDoc({ v: 1, sa: 'localhost', sp: 0, da: 'localhost', dp: 3, sz: body.length });
+    const frame = new Uint8Array(h.length + body.length);
+    frame.set(h, 0);
+    frame.set(body, h.length);
+    expect(streamReply(frame.buffer)).toEqual({ port: 3, doc: { ok: 1 } });
+    // the proxy closing a stream is an error
+    expect(() => streamReply(header({ v: -1, dp: 3, er: 'gone' }))).toThrow('gone');
   });
 });
