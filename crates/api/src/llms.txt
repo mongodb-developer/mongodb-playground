@@ -157,8 +157,9 @@ when off). The endpoint is a WebSocket that tunnels MongoDB wire-protocol connec
 Compass web UI: a filtering proxy that answers the handshake itself, allows only CRUD, aggregation, indexes and explain on
 one throwaway database called `playground`, applies the same limits and blocked operators as /run, clamps maxTimeMS, and
 drops the database when the session ends (8 minutes at most). The MongoDB connection string never leaves the server.
-There is no MCP tool for it: agents should keep using run_query, explain_query and the REST endpoints, which do the same
-work without a wire protocol.
+Atlas Search and Vector Search (search indexes, $search, $vectorSearch) are refused there with a pointer to the playground
+itself, which supports them. There is no MCP tool for it: agents should keep using run_query, explain_query and the REST
+endpoints, which do the same work without a wire protocol.
 
 ## Rules
 

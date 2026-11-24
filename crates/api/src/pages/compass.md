@@ -8,19 +8,38 @@ description: Work in progress: MongoDB Compass in the browser, running against t
 **Work in progress.** MongoDB Compass, running in the page against a throwaway sandbox database, through a filtering proxy
 (`GET /api/v1/compass/ws`, a WebSocket that tunnels MongoDB wire-protocol connections). The interface is only present when
 the deployment was built with it; what it does may change. It is shown only when the deployment turns the feature on
-(`limits.features.compass`). Agents: there is no MCP tool for it; use `run_query` and the REST API.
+(`limits.features.compass`). Agents: there is no MCP tool for it; use `run_query` and the REST API. A **Reset sandbox**
+button on the page deletes everything created in the sandbox and starts again.
 
-MongoDB Compass, the GUI for MongoDB, in your browser, running against the same throwaway sandbox as the playground.
+## What you can do
 
-## What will apply
+- Browse, filter, insert, edit and delete documents (Documents tab).
+- Build and run aggregation pipelines (Aggregations tab).
+- Create and drop indexes (Indexes tab), and use Explain Plan from the query bars.
+- Create collections in the one database, `playground`.
 
-Compass will run under every limit the playground has today, enforced on the server:
+## Limits
 
-- {{maxCollections}} collections and {{maxDocs}} documents each
-- {{maxTimeSeconds}} s per operation, {{maxIndexes}} indexes plus 1 Atlas Search and 1 Vector Search index per collection
-- No server-side JavaScript (`$where`, `$function`), no `$out` or `$merge`, no admin commands, no other databases
-- Your data lives in a throwaway database that is dropped when the session ends (after at most 8 minutes)
-- The MongoDB connection string stays on the server and is never sent to your browser
+- {{maxCollections}} collections and {{maxDocs}} documents in each
+- {{maxIndexes}} indexes per collection besides `_id`, {{maxTimeSeconds}} s per operation
+- Replies up to 48 MB, 600 commands per minute
+- A session lasts at most 8 minutes (3 minutes with no activity), and its data is deleted when it ends
+- Everything is public and ephemeral: do not put secrets or personal data in it
+
+## Not available here
+
+- **Atlas Search and Vector Search** (search indexes, `$search`, `$vectorSearch`): not available in this online version.
+  Try them in the MongoDB Playground directly ({{origin}}/), or with `POST /api/v1/run`.
+- The Schema, Validation and Global Writes tabs, the embedded shell, import and export, and the AI features
+- Other connections or databases: there is one fixed connection and one database
+- `$where`, `$function`, `$out`, `$merge`, admin commands, cross-database references and transactions
+- Views, capped and time-series collections, change streams, and storage statistics (shown as N/A)
+
+## How the connection works
+
+The browser talks to a filtering proxy on the server, never to MongoDB. The proxy checks every command against the limits
+above and runs it on a throwaway database. The real MongoDB connection string stays on the server and is never sent to the
+browser: the connection shown in Compass is a placeholder.
 
 ## Licence
 

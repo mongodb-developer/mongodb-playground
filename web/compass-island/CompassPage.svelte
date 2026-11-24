@@ -14,6 +14,11 @@
   let compassError = $state('');
   let host = $state<HTMLElement>();
 
+  /** Reset: reloading closes the sandbox connection, which makes the server drop the session's database, and Compass starts again on a fresh, empty one. */
+  function reset() {
+    if (confirm('Reset the sandbox? Everything you created in it is deleted and Compass restarts.')) location.reload();
+  }
+
   onMount(() => {
     let unmount = () => {};
     let gone = false;
@@ -53,38 +58,69 @@
         A throwaway sandbox database with the playground's limits. What it does may change.
       {/if}
     </div>
+    <button class="reset" type="button" onclick={reset} data-testid="compass-reset" title="Delete everything in the sandbox and start again">
+      Reset sandbox
+    </button>
   </header>
 
   <details class="about">
-    <summary>Limits, sandbox proxy and licence</summary>
+    <summary>What is available, limits and how it works</summary>
     <div class="about-body">
       <p>
         MongoDB Compass, the GUI for MongoDB, in your browser, running against the same throwaway sandbox as the playground.
+        Use <strong>Reset sandbox</strong> to delete everything you created and start again.
       </p>
-      <h2>Sandbox proxy</h2>
-      <p data-testid="compass-proxy" class:ok={status} class:bad={failure}>
-        {#if status}
-          Connected. The proxy speaks the MongoDB wire protocol (version {status.wireVersion}), answered a ping, and the
-          sandbox database has {status.collections} collections. A command that is not allowed was refused:
-          <em>{status.refused}</em>
-        {:else if failure}
-          Could not reach the proxy: {failure}.
-        {:else}
-          Checking the proxy…
-        {/if}
-      </p>
-      <h2>What applies</h2>
+
+      <h2>What you can do</h2>
+      <ul>
+        <li>Browse, filter, insert, edit and delete documents in the <strong>Documents</strong> tab.</li>
+        <li>Build and run pipelines in the <strong>Aggregations</strong> tab.</li>
+        <li>Create and drop indexes in the <strong>Indexes</strong> tab, and use <strong>Explain Plan</strong> from the query bars.</li>
+        <li>Create collections in the one database, <code>playground</code>.</li>
+      </ul>
+
+      <h2>Limits</h2>
       <ul>
         {#if limits}
-          <li>{limits.maxCollections} collections, {limits.maxDocsPerCollection} documents each</li>
-          <li>{limits.maxTimeMs / 1000} s per operation, {limits.maxIndexesPerCollection} indexes per collection</li>
+          <li>{limits.maxCollections} collections, {limits.maxDocsPerCollection} documents in each</li>
+          <li>{limits.maxIndexesPerCollection} indexes per collection besides <code>_id</code>, {limits.maxTimeMs / 1000} s per operation</li>
         {:else}
           <li>The limits listed at <a href="/api/v1/limits">/api/v1/limits</a></li>
         {/if}
-        <li>No server-side JavaScript (<code>$where</code>, <code>$function</code>), no <code>$out</code> or <code>$merge</code>, no admin commands, no other databases</li>
-        <li>Your data lives in a throwaway database that is dropped when the session ends (after at most 8 minutes)</li>
-        <li>The MongoDB connection string stays on the server and is never sent to your browser</li>
+        <li>Replies up to 48 MB, 600 commands per minute</li>
+        <li>A session lasts at most 8 minutes (3 minutes with no activity), and its data is deleted when it ends</li>
+        <li>Everything is public and ephemeral: do not put secrets or personal data in it</li>
       </ul>
+
+      <h2>Not available here</h2>
+      <ul>
+        <li>
+          <strong>Atlas Search and Vector Search</strong> (search indexes, <code>$search</code>, <code>$vectorSearch</code>): not available in this
+          online version. Try them in the <a href="/">MongoDB Playground</a> directly.
+        </li>
+        <li>The Schema, Validation and Global Writes tabs, the embedded shell, import and export, and the AI features</li>
+        <li>Other connections or databases: there is one fixed connection and one database</li>
+        <li><code>$where</code>, <code>$function</code>, <code>$out</code>, <code>$merge</code>, admin commands, cross-database references and transactions</li>
+        <li>Views, capped and time-series collections, change streams, and storage statistics (shown as N/A)</li>
+      </ul>
+
+      <h2>How the connection works</h2>
+      <p>
+        Your browser talks to a filtering proxy on this server, never to MongoDB. The proxy checks every command against the
+        limits above and runs it on a throwaway database. The real MongoDB connection string stays on the server and is never
+        sent to your browser: the connection you see in Compass is a placeholder.
+      </p>
+      <p data-testid="compass-proxy" class:ok={status} class:bad={failure}>
+        {#if status}
+          Proxy check: connected. It speaks the MongoDB wire protocol (version {status.wireVersion}), answered a ping, and the
+          sandbox database has {status.collections} collections. A command that is not allowed was refused:
+          <em>{status.refused}</em>
+        {:else if failure}
+          Proxy check: could not reach the proxy: {failure}.
+        {:else}
+          Proxy check: checking…
+        {/if}
+      </p>
     </div>
   </details>
 
@@ -142,8 +178,22 @@
     font-size: 0.85rem;
     color: var(--muted, #64748b);
   }
+  .reset {
+    margin-left: auto;
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--danger, #b91c1c);
+    background: transparent;
+    color: var(--danger, #b91c1c);
+    cursor: pointer;
+  }
+  .reset:hover {
+    background: color-mix(in srgb, var(--danger, #b91c1c) 10%, transparent);
+  }
   .about-body {
-    max-height: 35vh;
+    max-height: 40vh;
     overflow: auto;
     padding: 0 0.25rem 0.5rem;
     font-size: 0.9rem;

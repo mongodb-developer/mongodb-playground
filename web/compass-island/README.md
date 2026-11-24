@@ -17,6 +17,9 @@ build the web app so it lands in `web/dist`:
 web/compass-island/build-compass-web.sh web/public/compass-web "$TMPDIR/compass-work" && (cd web && npm run build)
 ```
 
+The page has a **Reset sandbox** button (it reloads, which drops the session database) and a collapsible notes section on what is
+available, the limits and what is not supported; keep it in step with `crates/api/src/pages/compass.md`.
+
 Without the bundle the page says the Compass interface is not built into the deployment and still checks the proxy. The Docker
 image only includes it when built with `--build-arg BUILD_COMPASS=1` (Cloud Build: substitution `_BUILD_COMPASS`, default `0`).
 The patch makes Compass use this server's WebSocket, one fixed connection, no AI or Atlas features, and only the Documents,

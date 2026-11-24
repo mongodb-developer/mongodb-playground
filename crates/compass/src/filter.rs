@@ -109,6 +109,21 @@ const CREATE_FIELDS: &[&str] = &[
     "collation",
 ];
 
+/// Atlas Search and Vector Search: the playground supports them directly (POST /api/v1/run and the home page), but not
+/// through Compass, so they are refused with a pointer to where they do work.
+const SEARCH_COMMANDS: &[&str] = &[
+    "createSearchIndexes",
+    "updateSearchIndex",
+    "dropSearchIndex",
+    "listSearchIndexes",
+];
+const SEARCH_STAGES: &[&str] = &[
+    "$search",
+    "$searchMeta",
+    "$vectorSearch",
+    "$listSearchIndexes",
+];
+
 const FIND_REFUSED: &[&str] = &["tailable", "awaitData", "oplogReplay", "noCursorTimeout"];
 
 #[derive(Debug, PartialEq)]
@@ -147,6 +162,15 @@ impl Rejection {
             "PlaygroundLimit",
             message,
             "Limits are at GET /api/v1/limits. Remove data or indexes, or start a new session.",
+        )
+    }
+    /// Atlas Search and Vector Search are a playground feature, not a Compass one.
+    pub fn search_unavailable() -> Self {
+        Self::new(
+            13,
+            "Unauthorized",
+            "Atlas Search and Vector Search are not available in MongoDB Compass Online.",
+            "Try them in the MongoDB Playground directly (the home page, /): it supports Atlas Search and Vector Search indexes and queries.",
         )
     }
     fn denied(message: impl Into<String>) -> Self {
@@ -247,6 +271,9 @@ impl Filter {
             )));
         }
         let db = cmd.get_str("$db").unwrap_or(VISIBLE_DB).to_string();
+        if SEARCH_COMMANDS.contains(&name.as_str()) {
+            return Err(Rejection::search_unavailable());
+        }
         if !ALLOWED.contains(&name.as_str()) {
             return Err(Rejection::denied(format!(
                 "`{name}` is not available in MongoDB Compass Online"
@@ -264,6 +291,9 @@ impl Filter {
         };
         for k in STRIPPED {
             cmd.remove(k);
+        }
+        if uses_search_stage(&Bson::Document(cmd.clone())) {
+            return Err(Rejection::search_unavailable());
         }
         check_bson(&Bson::Document(cmd.clone()), &self.limits).map_err(from_core)?;
         let mut plan = Plan::new(cmd);
@@ -424,6 +454,17 @@ impl Filter {
     }
 }
 
+/// True if `$search`, `$searchMeta` or `$vectorSearch` appears anywhere in the command (nested pipelines included).
+fn uses_search_stage(b: &Bson) -> bool {
+    match b {
+        Bson::Document(d) => d
+            .iter()
+            .any(|(k, v)| SEARCH_STAGES.contains(&k.as_str()) || uses_search_stage(v)),
+        Bson::Array(a) => a.iter().any(uses_search_stage),
+        _ => false,
+    }
+}
+
 /// The collection a command names: a plain string that passes the playground's naming rule.
 fn coll_arg(cmd: &Document, name: &str) -> Result<String, Rejection> {
     let c = cmd
@@ -549,6 +590,36 @@ mod tests {
             assert_eq!((r.code, r.code_name), (13, "Unauthorized"), "{n}");
         }
         assert_eq!(refused(Document::new()).code_name, "BadValue");
+    }
+
+    #[test]
+    fn atlas_search_and_vector_search_point_to_the_playground() {
+        let cases = [
+            doc! { "createSearchIndexes": "p", "indexes": [ { "name": "x", "definition": { "mappings": { "dynamic": true } } } ] },
+            doc! { "updateSearchIndex": "p", "name": "x", "definition": {} },
+            doc! { "dropSearchIndex": "p", "name": "x" },
+            doc! { "aggregate": "p", "pipeline": [ { "$search": { "text": { "query": "a", "path": "b" } } } ], "cursor": {} },
+            doc! { "aggregate": "p", "pipeline": [ { "$searchMeta": { "facet": {} } } ], "cursor": {} },
+            doc! { "aggregate": "p", "pipeline": [ { "$vectorSearch": { "index": "v" } } ], "cursor": {} },
+            doc! { "aggregate": "p", "pipeline": [ { "$listSearchIndexes": {} } ], "cursor": {} },
+            doc! { "aggregate": "p", "pipeline": [ { "$facet": { "a": [ { "$vectorSearch": {} } ] } } ], "cursor": {} },
+            doc! { "explain": { "aggregate": "p", "pipeline": [ { "$search": {} } ], "cursor": {} } },
+        ];
+        for mut c in cases {
+            c.insert("$db", VISIBLE_DB);
+            let r = refused(c.clone());
+            assert_eq!(r.code_name, "Unauthorized", "{c}");
+            assert!(
+                r.message.contains("Atlas Search and Vector Search"),
+                "{c}: {}",
+                r.message
+            );
+            assert!(r.hint.contains("MongoDB Playground"), "{c}: {}", r.hint);
+        }
+        // a field that merely contains the word is not a stage
+        assert!(f()
+            .plan(doc! { "find": "p", "filter": { "title": "$search" }, "$db": VISIBLE_DB })
+            .is_ok());
     }
 
     #[test]
