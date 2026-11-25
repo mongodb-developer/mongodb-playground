@@ -35,14 +35,16 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
   framing, the command filter and the database-name rewrite (`src/fuzz_tests.rs`, `tests/deep_nesting.rs`; CI runs them at
   20000 iterations); they already found and fixed a stack overflow on deeply nested messages. The filter is still the only wall
   between a client and the rest of the cluster, so someone should attack it by hand.
-- [ ] **A database user of its own** for the proxy: drafted in Terraform (`feature_compass` creates user `pg-compass`, custom role,
-  secret `mongodb-compass-uri`, env `MONGODB_COMPASS_URI`). Still to do: `scripts/tf.sh plan` (`terraform validate` could not run in
-  the sandbox), apply, and check the role with empty database/collection names against Atlas (`VERIFY` in `infra/modules/atlas/main.tf`).
+- [ ] **A database user of its own** for the proxy: `terraform plan` with `feature_compass=true` is clean (5 to add: role `pg-compass`,
+  its user, secret `mongodb-compass-uri` with version and accessor; 1 to change: two env vars on Cloud Run; 0 to destroy). Not applied.
+  After the apply, check in a real session that create, index, insert and Reset (drops the `pgc_*` database) work with the role
+  (`VERIFY` in `infra/modules/atlas/main.tf`). Note: there is only one environment, so the apply plus an image deploy is production.
 - [ ] **Rollout:** dev, then staging, then production, following `docs/adr/0002-compass-online-rollout.md`.
 
 **Not verified yet**
-- [ ] **Image build with the bundle:** `docker build --build-arg BUILD_COMPASS=1` and Cloud Build with `_BUILD_COMPASS=1`
-  have never run (Node 24 base image, build time, image size). The `licence-check` Cloud Build step has not run in the real pipeline.
+- [ ] **Image build with the bundle:** the build itself works on Cloud Build (`scripts/compass-preflight.sh`: `BUILD_COMPASS=1`,
+  5 min 27 s, tag `compass-<sha>`, no deploy). Not yet run: the real pipeline with `_BUILD_COMPASS=1` (its `licence-check` step)
+  and a run of the built image.
 - [ ] **Usage stats end to end:** run with stats on and confirm `compass_session_start`, `compass_session_resume`,
   `compass_session`, `compass_busy` and the page events land in the events collection; add them to a dashboard or the rollup.
 - [ ] **Compass features through the UI:** Aggregations and Indexes tabs, the 256-document and 3-index limits, and the
