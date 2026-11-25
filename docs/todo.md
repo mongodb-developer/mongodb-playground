@@ -41,9 +41,10 @@ Built and working locally on `feature/compass-online` (see `docs/adr/0001-compas
 - [ ] **Rollout:** dev, then staging, then production, following `docs/adr/0002-compass-online-rollout.md`.
 
 **Not verified yet**
-- [ ] **Full database suite and the smoke test's no-credentials check:** `scripts/test-with-atlas-local.sh` stalled in the core
-  search-index tests on the local Atlas deployment (not Compass code; the 7 Compass integration tests pass). Restart Docker
-  Desktop and rerun it; if the search tests still hang, make them fail fast instead of freezing the shared lock.
+- [ ] **Full `scripts/test-with-atlas-local.sh` in one go:** the 7 Compass integration tests, 31 of the 35 core database tests and the
+  whole smoke test (136 checks, including the no-credentials scan) pass on a local deployment. The search-index core tests
+  stalled when Docker's disk was nearly full (mongod refuses writes under 500 MB free: `OutOfDiskSpace`); free Docker disk
+  (`docker volume prune`), then run the script once to confirm they finish.
 - [ ] **Image build with the bundle:** `docker build --build-arg BUILD_COMPASS=1` and Cloud Build with `_BUILD_COMPASS=1`
   have never run (Node 24 base image, build time, image size). The `licence-check` Cloud Build step has not run in the real pipeline.
 - [ ] **Usage stats end to end:** run with stats on and confirm `compass_session_start`, `compass_session_resume`,
