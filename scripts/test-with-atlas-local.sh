@@ -23,7 +23,19 @@ cleanup() {
 trap cleanup EXIT
 
 atlas local delete "$NAME" --force >/dev/null 2>&1 || true
-atlas local setup "$NAME" --port "$PORT" --force
+atlas local setup "$NAME" --port "$PORT" --force || true
+# `atlas local setup` can print "not healthy" and still exit 0; without a server every database test fails with
+# "Unavailable" and the search tests skip themselves and look like passes. Stop here instead.
+for _ in $(seq 1 30); do
+  (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null && break
+  sleep 1
+done
+(exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null || {
+  echo "the local deployment '${NAME}' is not reachable on :${PORT}. Check Docker (docker ps -a), delete it with" >&2
+  echo "  atlas local delete ${NAME} --force" >&2
+  echo "and run this again." >&2
+  exit 1
+}
 
 echo "== cargo test =="
 cargo test --workspace --exclude playground-desktop
