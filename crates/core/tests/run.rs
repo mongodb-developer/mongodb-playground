@@ -1,5 +1,6 @@
 //! Integration tests. They need a MongoDB; set `MONGODB_URI` (for example
-//! `mongodb://localhost:6310/?directConnection=true`) to run them, otherwise each test returns early.
+//! `mongodb://localhost:6310/?directConnection=true&serverSelectionTimeoutMS=5000`) to run them, otherwise each test
+//! returns early. Keep the 5 s: with the app default of 15 s a local search index build takes about 60 s.
 
 use playground_core::{Limits, RunRequest, Runner};
 use serde_json::{json, Value};

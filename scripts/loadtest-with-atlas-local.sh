@@ -11,7 +11,9 @@ NAME=mdbtest
 PORT=6310
 API_PORT=${API_PORT:-$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')}
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-export MONGODB_URI="mongodb://localhost:${PORT}/?directConnection=true"
+# 5 s server selection (the app default is 15 s, to ride out Atlas elections): on a local deployment a search index
+# build re-selects the server several times, so 15 s would make every search test take about 60 s and time out.
+export MONGODB_URI="mongodb://localhost:${PORT}/?directConnection=true&serverSelectionTimeoutMS=5000"
 
 API_PID=""
 cleanup() {
