@@ -33,6 +33,9 @@ function inlineFirstPaint(): Plugin {
 export default defineConfig({
   plugins: [svelte(), inlineFirstPaint()],
   build: {
+    // The CodeMirror chunk is about 500 kB (167 kB gzipped) by itself, just over Vite's default warning
+    // limit. It is split out on purpose (see below), so the warning is noise; 600 still flags real growth.
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       // CodeMirror changes rarely; its own file stays cached across deploys of the app code.
       output: {
