@@ -1,6 +1,6 @@
 # MongoDB Playground
 
-> An online MongoDB playground for your browser and your agent. Write mongosh-style statements, run them in order against
+> An online MongoDB playground and sandbox for your browser and your agent. Write mongosh-style statements, run them in order against
 > documents you supply, and read a transcript. Each run uses a throwaway database that is deleted afterwards.
 > No account needed. Built for agents as much as people.
 

@@ -24,9 +24,9 @@ const PAGES_PATHS: Record<string, true> = { '': true, '/docs/quickstart': true, 
 
 export const PAGES: Record<string, { title: string; description: string }> = {
   '/': {
-    title: 'Online MongoDB Playground – Test Queries, Aggregations & Atlas Search',
+    title: 'Online MongoDB Playground & Sandbox – Test Queries & Atlas Search',
     description:
-      'Free online MongoDB playground on a real cluster: run mongosh-style queries and aggregations, see query plans, try Atlas Search and Vector Search, share links. No sign-up.',
+      'Free online MongoDB playground and sandbox on a real cluster: run mongosh-style queries and aggregations, see query plans, try Atlas Search and Vector Search, share links. No sign-up.',
   },
   '/docs/quickstart': {
     title: 'MongoDB Playground Quickstart – Test a MongoDB Query in 60 Seconds',
