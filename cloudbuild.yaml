@@ -20,7 +20,7 @@ steps:
 
   # 2. Web: typecheck and build (the image build repeats the build; this fails fast first).
   - id: web-checks
-    name: 'node:22-slim'
+    name: 'node:22.23.4-slim'
     dir: web
     entrypoint: bash
     args:
