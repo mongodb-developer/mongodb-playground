@@ -214,7 +214,15 @@
           appliedDefault = true;
           sendEvent('page_view', { shareId: m[1] });
         })
-        .catch((e) => (notice = e instanceof ApiError ? e.message : 'Could not load that shared playground.'));
+        .catch(
+          (e) =>
+            (notice =
+              e instanceof ApiError && e.code === 'not_found'
+                ? 'This share link has expired or never existed. Share links last 2 years after their last view. You can start from an example or press Share to make a new link.'
+                : e instanceof ApiError
+                  ? e.message
+                  : 'Could not load that shared playground.'),
+        );
     }
     const closeMenus = () => {
       exportOpen = false;
@@ -676,7 +684,7 @@
 <dialog bind:this={shareDialog} class="dialog" aria-labelledby="share-title" onclick={(e) => e.target === shareDialog && shareDialog.close()}>
   <div class="dialog-body">
     <h2 id="share-title">Your share link</h2>
-    <p class="muted">Anyone with this link can open your data and statements. It works for 90 days after its last view. Don't share secrets or personal data.</p>
+    <p class="muted">Anyone with this link can open your data and statements. It works for 2 years after its last view. Don't share secrets or personal data.</p>
     <input class="url" readonly value={shareUrl} aria-label="Share link" onfocus={(e) => e.currentTarget.select()} />
     <div class="dialog-actions">
       <button class="primary" onclick={() => copy(shareUrl, 'Link copied')}>Copy link</button>

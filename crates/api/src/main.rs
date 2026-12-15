@@ -531,7 +531,7 @@ async fn load_share(
     let mut body = serde_json::to_value(&loaded.playground).unwrap_or(Value::Null);
     body["id"] = json!(id);
     body["createdAt"] = json!(loaded.created_at_ms);
-    // A share's content never changes for its id (a random UUID), but shares expire 90 days after their last
+    // A share's content never changes for its id (a random UUID), but shares expire 2 years after their last
     // view at the origin, so browsers and the edge keep one for at most a day (see the Cloudflare cache rules).
     Ok((
         [(header::CACHE_CONTROL, "public, max-age=86400, immutable")],

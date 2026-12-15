@@ -141,7 +141,7 @@ list_examples, get_limits. They call the same endpoints as above. Without a brow
 
 POST /api/v1/share (same body as /run; only valid playgrounds) -> {"id": "...", "url": "/p/<id>"}.
 GET /api/v1/p/<id> returns it exactly as saved (comments and regex literals included); send it back to /run
-as-is (drop `id` and `createdAt`). Links expire after 90 days without a
+as-is (drop `id` and `createdAt`). Links expire after 2 years without a
 view; limit 4 MB. Each client address may create 30 links a day (then 429 with Retry-After). MCP: share_query, get_shared.
 
 ## Export

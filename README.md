@@ -123,7 +123,7 @@ single-operation form (`mode`/`collection`/`query`) still works; see `/llms.txt`
 ## Share links, sample data, search index, stats
 
 - **Share:** `POST /api/v1/share` (same body as `run`) returns `{id, url}`. Each share gets a random UUID link
-  (unguessable), a 90-day TTL refreshed on view, and a 4 MB limit.
+  (unguessable), a 2-year TTL refreshed on view, and a 4 MB limit.
 - **Sample data:** `"datasource": {"sample": "sample_mflix"}` queries an Atlas sample database read-only (cap 1000
   documents). Load it with `atlas clusters sampleData load <cluster>`; use a read-only user via `MONGODB_SAMPLE_URI`.
 - **Prebuilt example datasets:** `api seed-examples` (with `MONGODB_ADMIN_URI`, a user that can write and create search
@@ -161,7 +161,7 @@ what never is:
 | `*.md` page twins (`/about.md`, ...) | 1 hour edge, 5 minutes browser | One URL, one representation |
 | `/llms.txt`, `/openapi.json`, `/api/v1/{openapi.json,examples,guide}`, `/.well-known/mcp.json` | 5 minutes | Change only on deploy; keeps agent polling off the app |
 | `/api/v1/limits` | 1 minute | Calls the database (search support) |
-| `/api/v1/p/{id}` (shares) | at most 1 day | Content is immutable, but shares expire after 90 days without a view |
+| `/api/v1/p/{id}` (shares) | at most 1 day | Content is immutable, but shares expire after 2 years without a view |
 | HTML pages (`/`, `/about`, `/docs/*`, `/p/<id>`) | **never** at the edge; the browser revalidates (`no-cache`) | The same URL returns HTML or Markdown depending on `Accept`, and a shared cache without `Accept` in its key would serve the wrong one |
 | `POST /api/v1/*`, `/mcp`, `/readyz`, `/internal/*` | **never** | Work, per-client or live state |
 

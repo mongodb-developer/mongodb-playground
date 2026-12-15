@@ -23,7 +23,7 @@
     <div class="card">
       <h3>What is stored</h3>
       <ul>
-        <li>Share links: the playground you chose to share, public, for 90 days after the last view.</li>
+        <li>Share links: the playground you chose to share, public, for 2 years after the last view.</li>
         <li>Usage counts: what kind of action, how long it took, whether it worked. Never your queries or documents, never raw IP addresses.</li>
       </ul>
     </div>

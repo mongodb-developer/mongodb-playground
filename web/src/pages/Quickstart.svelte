@@ -58,7 +58,7 @@ db.collection.countDocuments({})`;
 
   <h2>6. Share and export</h2>
   <ul>
-    <li><strong>Share</strong> creates a link (a UUID) to your data and statements. Anyone with the link can open it for 90 days after its last view.</li>
+    <li><strong>Share</strong> creates a link (a UUID) to your data and statements. Anyone with the link can open it for 2 years after its last view.</li>
     <li><strong>Export</strong> downloads a <code>mongosh</code> script that recreates everything against your own MongoDB, the data as JSON, the results as JSON or CSV, or a <code>curl</code> command.</li>
   </ul>
 

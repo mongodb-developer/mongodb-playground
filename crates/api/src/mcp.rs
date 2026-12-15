@@ -117,7 +117,7 @@ fn tools() -> Value {
         },
         {
             "name": "share_query",
-            "description": "Save a playground (same arguments as run_query) under a permanent link. Returns {id, url}; the url is /p/<id> on the playground site and GET /api/v1/p/<id> returns it. Links expire after 90 days without a view. Only valid playgrounds can be shared.",
+            "description": "Save a playground (same arguments as run_query) under a permanent link. Returns {id, url}; the url is /p/<id> on the playground site and GET /api/v1/p/<id> returns it. Links expire after 2 years without a view. Only valid playgrounds can be shared.",
             "inputSchema": run_schema()
         },
         {

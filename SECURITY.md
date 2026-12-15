@@ -20,6 +20,6 @@ services (Atlas, Cloudflare, Google Cloud) themselves.
 ## Design notes
 
 Queries run in a per-run `pg_*` database that is always dropped (with a sweep job as backup). Share links are
-random UUIDs, expire after 90 days without a view, and the app warns users not to share sensitive data. Usage
+random UUIDs, expire after 2 years without a view, and the app warns users not to share sensitive data. Usage
 statistics hold metadata only: no query text, no documents, no raw IP addresses. See `docs/MASTER_PLAN.md`
 for the full security model.

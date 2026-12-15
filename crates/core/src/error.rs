@@ -58,7 +58,7 @@ impl PlaygroundError {
             Self::Busy => "Runs that build a search index are limited; retry in a few seconds.",
             Self::RateLimited(_) => "Wait for the Retry-After header's number of seconds. People using the web app get a higher limit after the browser verification; agents should back off and retry.",
             Self::Full(_) => "Try again later, or share the playground another way: Export gives a script you can keep.",
-            Self::NotFound(_) => "Check the id. Shared playgrounds expire after 90 days without a view.",
+            Self::NotFound(_) => "Check the id. Shared playgrounds expire after 2 years without a view.",
         }
     }
 }

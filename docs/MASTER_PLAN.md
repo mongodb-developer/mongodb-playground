@@ -118,7 +118,7 @@ rejects `datasource` with a clear error. Templates never depend on it.
 ## Share links
 
 `POST /api/v1/share` stores the validated playground and returns a random UUID link (`/p/<uuid>`), so links
-cannot be guessed. They expire 90 days after their last view and are limited to 4 MB. A content hash is stored
+cannot be guessed. They expire 2 years after their last view and are limited to 4 MB. A content hash is stored
 alongside for analytics. The share store uses a different database and user from the run databases, and the UI
 warns people not to share sensitive data.
 

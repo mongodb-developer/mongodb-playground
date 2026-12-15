@@ -227,7 +227,7 @@
       "post": {
         "operationId": "shareQuery",
         "summary": "Save a valid playground under a random UUID link",
-        "description": "Same fields as /run. Text fields are stored exactly as sent. Every call returns a new random UUID (v4) id. Links expire after 90 days without a view.",
+        "description": "Same fields as /run. Text fields are stored exactly as sent. Every call returns a new random UUID (v4) id. Links expire after 2 years without a view.",
         "requestBody": {
           "required": true,
           "content": {
