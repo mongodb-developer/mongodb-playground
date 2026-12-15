@@ -8,12 +8,12 @@
 #        -> scripts/setup-cloudbuild-github.sh
 #        -> set github_repository_id in infra/terraform.tfvars -> terraform apply (creates the triggers).
 #
-# Usage: scripts/setup-cloudbuild-github.sh [owner/repo]    (default: desteves/mongodb-playground)
+# Usage: scripts/setup-cloudbuild-github.sh [owner/repo]    (default: mongodb-developer/mongodb-playground)
 # Env:   GCP_PROJECT_ID (default: gcloud's current project), REGION (default us-central1),
 #        CONNECTION (default github)
 set -euo pipefail
 
-REPO_SLUG="${1:-desteves/mongodb-playground}"
+REPO_SLUG="${1:-mongodb-developer/mongodb-playground}"
 REGION="${REGION:-us-central1}"
 CONNECTION="${CONNECTION:-github}"
 PROJECT="${GCP_PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"

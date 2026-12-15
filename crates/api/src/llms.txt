@@ -21,7 +21,7 @@
 
 ## Optional
 
-- [Source code](https://github.com/desteves/mongodb-playground): Apache-2.0, issues and pull requests welcome
+- [Source code](https://github.com/mongodb-developer/mongodb-playground): Apache-2.0, issues and pull requests welcome
 
 ## Quick start for agents
 

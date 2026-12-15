@@ -66,7 +66,7 @@
   <h2>Open source</h2>
   <p>
     The code, the Terraform and the docs are on GitHub:
-    <a href="https://github.com/desteves/mongodb-playground/tree/main" target="_blank" rel="noopener">github.com/desteves/mongodb-playground</a>.
+    <a href="https://github.com/mongodb-developer/mongodb-playground/tree/main" target="_blank" rel="noopener">github.com/mongodb-developer/mongodb-playground</a>.
     Issues and pull requests are welcome, from people and from agents.
   </p>
 

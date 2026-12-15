@@ -82,4 +82,4 @@ Press Share. You get a link (a random UUID) to your data and statements, valid f
 - Markdown version of every page: add `.md` to the path, or send `Accept: text/markdown`.
 - [llms.txt]({{origin}}/llms.txt), [OpenAPI 3.1]({{origin}}/api/v1/openapi.json), [MCP card]({{origin}}/.well-known/mcp.json).
 - Pages: [Quickstart]({{origin}}/docs/quickstart.md), [REST API]({{origin}}/docs/api.md), [MCP server]({{origin}}/docs/mcp.md), [Run it yourself]({{origin}}/docs/run-it-yourself.md), [About]({{origin}}/about.md).
-- Source code: https://github.com/desteves/mongodb-playground
+- Source code: https://github.com/mongodb-developer/mongodb-playground

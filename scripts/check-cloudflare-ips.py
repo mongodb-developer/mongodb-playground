@@ -21,7 +21,7 @@ v6_re = re.compile(r"\b[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{0,4}){1,7}/\d{1,3}\b")
 have = {"v4": set(v4_re.findall(block)), "v6": {x.lower() for x in v6_re.findall(block)}}
 
 
-UA = {"User-Agent": "Mozilla/5.0 (compatible; mongodb-playground-ip-check/1.0; +https://github.com/desteves/mongodb-playground)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; mongodb-playground-ip-check/1.0; +https://github.com/mongodb-developer/mongodb-playground)"}
 
 
 def get(url):

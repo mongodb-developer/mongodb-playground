@@ -48,7 +48,7 @@ These are limits of this playground, not of MongoDB. Atlas supports them, so to 
 
 ## Open source
 
-Code, Terraform and docs: https://github.com/desteves/mongodb-playground/tree/main. Issues and pull requests are
+Code, Terraform and docs: https://github.com/mongodb-developer/mongodb-playground/tree/main. Issues and pull requests are
 welcome, from people and from agents.
 
 ## Use your own cluster
