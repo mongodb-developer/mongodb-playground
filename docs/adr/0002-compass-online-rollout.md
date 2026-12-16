@@ -1,14 +1,14 @@
 # ADR 0002: Turning MongoDB Compass Online on
 
-Status: proposed. Read `0001-compass-licensing.md` first: the licensing gate there comes before everything here.
+Status: proposed. Read `0001-compass-licensing.md` first: Legal's go-ahead (2026-12-16) is recorded there; the other gates below still apply.
 
 MongoDB Compass Online is a limited version, off by default everywhere. This is the order to switch it on, what each step
 changes, what to check, and how to switch it off again.
 
 ## Before anything is enabled outside a laptop
 
-- [ ] The SSPL section 13 question in ADR 0001 is answered (permission from MongoDB, or a decision to publish the service
-  stack under the SSPL, or to drop Compass).
+- [x] The SSPL section 13 question in ADR 0001 is answered: Legal gave the go-ahead to keep the feature under the SSPL-1.0
+  (2026-12-16). Add the reference and any conditions to ADR 0001 first.
 - [ ] A person has attacked the proxy by hand (`crates/compass`: `wire.rs`, `mux.rs`, `filter.rs`). The fuzz and property
   tests (`src/fuzz_tests.rs`, `tests/deep_nesting.rs`) are a floor, not a review.
 - [ ] `scripts/test-with-atlas-local.sh`, `FEATURE_COMPASS=1 scripts/e2e.sh --project=desktop`, `scripts/e2e.sh --project=desktop`,

@@ -1,6 +1,6 @@
 # ADR 0001: MongoDB Compass Online and licensing
 
-Status: accepted for the flagged, limited-version feature; **open** for enabling it in production. Not legal advice.
+Status: accepted. Legal gave the go-ahead on 2026-12-16 to move forward with the feature kept under the SSPL-1.0 (see "Legal outcome"). Enabling it in production still depends on the other gates in `0002-compass-online-rollout.md`. Not legal advice.
 
 ## Context
 
@@ -28,14 +28,23 @@ extend the licence to the other parts.
 
 ## Consequences and the open question
 
-Putting the feature's own code under the SSPL is the conservative reading of section 13 for that code. It does **not** settle
-whether section 13 also reaches the rest of the service stack (the Apache-2.0 API and web app that run beside it). Until
-that is known, the flag stays off in production (`feature_compass = false` is the Terraform default).
+Putting the feature's own code under the SSPL is the conservative reading of section 13 for that code. It does not by itself settle
+whether section 13 also reaches the rest of the service stack, so the flag stayed off in production (`feature_compass = false` is the
+Terraform default) until Legal had answered.
 
-**Gate:** before `FEATURE_COMPASS` is turned on in production, get a go/no-go from MongoDB legal or open-source counsel, ideally an
-explicit permission. If section 13 applies to the whole stack, the options are to publish the service stack under the SSPL
-(relicense everything; a single author makes that possible), or to drop Compass and build a Compass-like Svelte UI on the existing
-API.
+## Legal outcome
+
+On 2026-12-16 the project owner reported that Legal gave the green light to move forward with the Compass feature and to keep it
+under the SSPL-1.0, as decided above: the feature's code stays SSPL-1.0 in `crates/compass` and `web/compass-island`, and the rest of
+the repository stays Apache-2.0. The response itself is not stored in this repository. Add its reference (ticket or email date) and
+any conditions Legal attached here, and make the code and the page honour them, before enabling the feature in production:
+
+- Reference: _to be added_
+- Conditions: _to be added (none known)_
+
+If Legal's answer ever changes, or the structure does (for example Compass code leaves its two directories), this decision is
+reopened. The options then are those that were on the table: publish the whole service stack under the SSPL, or drop Compass and
+build a Compass-like Svelte UI on the existing API.
 
 ## Embedding Compass
 
@@ -50,4 +59,4 @@ The patch also removes the collection tabs that need commands the proxy refuses:
 remains is Documents, Aggregations and Indexes (with Explain Plan from the query bars); the embedded shell and Atlas search indexes
 are off by preference. Compass's Data Modeling sidebar entry is still there and is untested.
 
-Still open: the legal gate above, and the page does not auto-connect.
+Still open: the production gates in `0002-compass-online-rollout.md`.
