@@ -34,17 +34,26 @@ Terraform default) until Legal had answered.
 
 ## Legal outcome
 
-On 2026-12-16 the project owner reported that Legal gave the green light to move forward with the Compass feature and to keep it
-under the SSPL-1.0, as decided above: the feature's code stays SSPL-1.0 in `crates/compass` and `web/compass-island`, and the rest of
-the repository stays Apache-2.0. The response itself is not stored in this repository. Add its reference (ticket or email date) and
-any conditions Legal attached here, and make the code and the page honour them, before enabling the feature in production:
+Legal answered the four questions in the request on 2026-12-16 (relayed by the project owner; the original message is not stored in
+this repository):
+
+1. *Does SSPL section 13 apply when a public service serves the unmodified `compass-web` bundle and runs the filtering proxy and
+   sandbox database behind it, and would that put the service stack under the SSPL?* "MongoDB is not bound by its own SSPL terms so
+   section 13 doesn't apply."
+2. *If it applied, could we get written permission or an exception?* "As above, section 13 doesn't apply."
+3. *Is the isolation (the feature's code in `crates/compass` and `web/compass-island`, SSPL-1.0; the rest Apache-2.0) enough, or is a
+   different structure, such as a separate repository, needed?* "Yes, the current structure is fine and you don't need a separate
+   repository."
+4. *Is any extra approval needed beyond this review?* "No further approval from Legal is needed on this point."
+
+So the decision above stands: Compass Online stays SSPL-1.0 in its two directories, the rest of the repository stays Apache-2.0,
+and no separate repository, relicensing or exception is needed. No conditions were attached.
+
+Two notes for whoever reads this later. The answer to question 1 rests on the service being run by MongoDB, which is the licensor and so
+is not bound by section 13; if this service were ever run by someone else, ask again. And the written reply itself should be kept with
+the project's records: add its reference (ticket or email date) here.
 
 - Reference: _to be added_
-- Conditions: _to be added (none known)_
-
-If Legal's answer ever changes, or the structure does (for example Compass code leaves its two directories), this decision is
-reopened. The options then are those that were on the table: publish the whole service stack under the SSPL, or drop Compass and
-build a Compass-like Svelte UI on the existing API.
 
 ## Embedding Compass
 

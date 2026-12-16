@@ -7,8 +7,8 @@ changes, what to check, and how to switch it off again.
 
 ## Before anything is enabled outside a laptop
 
-- [x] The SSPL section 13 question in ADR 0001 is answered: Legal gave the go-ahead to keep the feature under the SSPL-1.0
-  (2026-12-16). Add the reference and any conditions to ADR 0001 first.
+- [x] The SSPL section 13 question in ADR 0001 is answered: Legal says section 13 does not apply, the isolation is fine and no
+  further approval is needed (2026-12-16). Add the reference to Legal's reply in ADR 0001.
 - [ ] A person has attacked the proxy by hand (`crates/compass`: `wire.rs`, `mux.rs`, `filter.rs`). The fuzz and property
   tests (`src/fuzz_tests.rs`, `tests/deep_nesting.rs`) are a floor, not a review.
 - [ ] `scripts/test-with-atlas-local.sh`, `FEATURE_COMPASS=1 scripts/e2e.sh --project=desktop`, `scripts/e2e.sh --project=desktop`,

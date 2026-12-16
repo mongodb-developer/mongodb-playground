@@ -28,8 +28,9 @@ Open work, newest decisions first. Cross items off (or delete them) when they sh
 Built and working locally on `feature/compass-online` (see `docs/adr/0001-compass-licensing.md`). Only what is still open:
 
 **Before it can be turned on in production**
-- [x] **Legal go/no-go (SSPL section 13).** Done 2026-12-16: Legal gave the green light to proceed with the feature kept under the
-  SSPL-1.0 (recorded in `docs/adr/0001-compass-licensing.md`). Still to do: add the reference and any conditions to that ADR.
+- [x] **Legal go/no-go (SSPL section 13).** Done 2026-12-16: Legal answered that section 13 does not apply, that the current
+  structure is fine (no separate repository) and that no further approval is needed (recorded in `docs/adr/0001-compass-licensing.md`).
+  Still to do: add the reference to Legal's reply to that ADR.
 - [ ] **A human security review of the proxy** (`crates/compass`). Fuzz and property tests now cover the wire parser, the tunnel
   framing, the command filter and the database-name rewrite (`src/fuzz_tests.rs`, `tests/deep_nesting.rs`; CI runs them at
   20000 iterations); they already found and fixed a stack overflow on deeply nested messages. The filter is still the only wall
