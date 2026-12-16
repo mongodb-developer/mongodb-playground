@@ -19,6 +19,11 @@ variable "sample_databases" { type = list(string) }
 variable "max_pool_size" { type = number }
 variable "termination_protection" { type = bool }
 variable "credential_version" { type = number }
+variable "create_compass_user" {
+  type        = bool
+  default     = false
+  description = "Create the database user (and its custom role) behind MongoDB Compass Online (see docs/adr/0002-compass-online-rollout.md)."
+}
 
 resource "mongodbatlas_advanced_cluster" "this" {
   project_id                     = var.atlas_project_id
@@ -122,6 +127,40 @@ locals {
     stats = {
       roles = [{ role = "readWrite", db = "playground-platform" }]
     }
+    # MongoDB Compass Online: its own user, so its credentials can be rotated or revoked without touching the runner, and
+    # its privileges are the custom role below instead of the runner's broad built-in ones.
+    compass = {
+      roles = [{ role = "pg-compass", db = "admin" }]
+    }
+  }
+  # the compass user exists only when asked for (feature_compass in the root module)
+  active_users = { for name, u in local.users : name => u if name != "compass" || var.create_compass_user }
+}
+
+# What the Compass Online proxy does to its throwaway `pgc_*` databases, and nothing else: CRUD, collection and index
+# management, and dropping its own database when a session ends. No users, roles, replication, search indexes or
+# server administration. Like every Atlas role this cannot be limited to a database-name prefix (empty names mean any
+# database), so the proxy's command filter stays the real boundary and this user must only exist on this dedicated cluster.
+# VERIFY on the first apply that the action names are accepted and that a session can create, index and drop a database;
+# if Atlas rejects the empty names, list the databases explicitly or fall back to the runner's built-in roles.
+resource "mongodbatlas_custom_db_role" "compass" {
+  count      = var.create_compass_user ? 1 : 0
+  project_id = var.atlas_project_id
+  role_name  = "pg-compass"
+
+  dynamic "actions" {
+    for_each = [
+      "FIND", "INSERT", "UPDATE", "REMOVE", "BYPASS_DOCUMENT_VALIDATION",
+      "CREATE_COLLECTION", "CREATE_INDEX", "DROP_INDEX", "DROP_COLLECTION", "DROP_DATABASE",
+      "LIST_COLLECTIONS", "LIST_INDEXES", "COLL_MOD",
+    ]
+    content {
+      action = actions.value
+      resources {
+        database_name   = ""
+        collection_name = ""
+      }
+    }
   }
 }
 
@@ -130,13 +169,14 @@ locals {
 # credential, which is what keeps secret scanners (and the Atlas "credentials found on GitHub" alert) quiet
 # even if a plan file is ever committed by mistake. Rotate with var.credential_version.
 ephemeral "random_password" "user" {
-  for_each = local.users
+  for_each = local.active_users
   length   = 32
   special  = false
 }
 
 resource "mongodbatlas_database_user" "user" {
-  for_each            = local.users
+  for_each            = local.active_users
+  depends_on          = [mongodbatlas_custom_db_role.compass]
   project_id          = var.atlas_project_id
   username            = "pg-${each.key}"
   password_wo         = ephemeral.random_password.user[each.key].result
@@ -184,7 +224,7 @@ output "uris" {
   ephemeral   = true
   sensitive   = true
   value = {
-    for name, _ in local.users :
+    for name, _ in local.active_users :
     name => local.host == "" ? "" : "mongodb+srv://pg-${name}:${ephemeral.random_password.user[name].result}@${local.host}/?${local.params}"
   }
 }

@@ -8,8 +8,9 @@
   import RunYourself from './pages/RunYourself.svelte';
   import Quickstart from './pages/Quickstart.svelte';
   import About from './pages/About.svelte';
+  import Compass from './pages/Compass.svelte';
   import { cycleTheme, interceptLinks, isDark, isPlayground, route, ui, watchScreen } from './lib/ui.svelte';
-  import { loadSite, registerUrl } from './lib/site.svelte';
+  import { loadSite, registerUrl, site } from './lib/site.svelte';
   import { PAGES, setPage } from './lib/seo';
   import { isDesktop } from './lib/api';
 
@@ -22,12 +23,15 @@
     document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
   });
 
+  // The Compass page exists only while the server's FEATURE_COMPASS flag is on.
+  const compassOn = $derived(site.limits?.features.compass === true);
+
   // Title, description and canonical URL follow the page.
   $effect(() => {
     const p = isPlayground(route.path) ? '/' : route.path;
-    const meta = PAGES[p];
-    if (meta) setPage(meta.title, meta.description, route.path.startsWith('/p/') ? route.path : p);
-    else setPage('Page not found | MongoDB Playground', 'This page does not exist.', route.path);
+    const meta = p === '/compass' && !compassOn ? undefined : PAGES[p];
+    if (meta) setPage(meta.title, meta.description, route.path.startsWith('/p/') ? route.path : p, meta.noindex);
+    else setPage('Page not found | MongoDB Playground', 'This page does not exist.', route.path, true);
   });
 
   const themeLabel = $derived(ui.theme === 'auto' ? 'Auto' : ui.theme === 'light' ? 'Light' : 'Dark');
@@ -63,7 +67,7 @@
   <aside class="sidebar" aria-label="Navigation"><Sidebar /></aside>
   <button class="backdrop" aria-label="Close the menu" tabindex="-1" onclick={() => (ui.drawer = false)}></button>
 
-  <main id="content" class="content" class:playground={isPlayground(route.path)}>
+  <main id="content" class="content" class:playground={isPlayground(route.path)} class:fill={route.path === '/compass'}>
     {#if isPlayground(route.path)}
       <Playground />
     {:else if route.path === '/docs/quickstart'}
@@ -81,6 +85,10 @@
     {:else if route.path === '/about'}
       <About />
       <Footer />
+    {:else if route.path === '/compass' && !site.loaded}
+      <!-- wait for /limits, so a flagged-on page does not flash "not found" -->
+    {:else if route.path === '/compass' && compassOn}
+      <Compass />
     {:else}
       <div class="page">
         <h1>Page not found</h1>
@@ -166,7 +174,8 @@
     min-width: 0;
     overflow-y: auto;
   }
-  .content.playground {
+  .content.playground,
+  .content.fill {
     overflow: hidden;
     display: flex;
     flex-direction: column;

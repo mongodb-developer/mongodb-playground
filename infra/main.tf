@@ -74,18 +74,21 @@ module "atlas" {
   max_pool_size          = var.max_pool_size
   termination_protection = var.termination_protection
   credential_version     = var.credential_version
+  create_compass_user    = var.feature_compass
   depends_on             = [module.network]
 }
 
 module "secrets" {
-  source         = "./modules/secrets"
-  project_id     = var.project_id
-  runtime_sa     = module.iam.runtime_email
-  atlas_uris     = module.atlas.uris
-  credential_key = module.atlas.credential_key
-  internal_token = random_password.internal_token.result
-  stats_salt     = random_password.stats_salt.result
-  session_secret = random_password.session_secret.result
+  source     = "./modules/secrets"
+  project_id = var.project_id
+  runtime_sa = module.iam.runtime_email
+  atlas_uris = module.atlas.uris
+  # MongoDB Compass Online gets a database user and secret of its own only when the feature is switched on
+  create_compass_user = var.feature_compass
+  credential_key      = module.atlas.credential_key
+  internal_token      = random_password.internal_token.result
+  stats_salt          = random_password.stats_salt.result
+  session_secret      = random_password.session_secret.result
   # Turnstile is optional: without it everyone gets the verified rate-limit tier. Either reuse an
   # existing widget (turnstile_site_key + turnstile_secret) or let Terraform create one
   # (cloudflare_account_id, which needs the Account > Turnstile > Edit token permission).
@@ -115,6 +118,7 @@ module "runtime" {
   max_instances       = var.max_instances
   min_instances       = var.min_instances
   feature_sample_data = var.feature_sample_data
+  feature_compass     = var.feature_compass
   domain              = var.domain
   internal_token      = random_password.internal_token.result
   # Empty when Turnstile is off.

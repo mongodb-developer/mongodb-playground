@@ -1,0 +1,10 @@
+MongoDB Compass Online proxy (playground-compass)
+=========================================
+
+Everything in this crate is licensed under the Server Side Public License, version 1 (SSPL-1.0); see LICENSE.
+The rest of MongoDB Playground is licensed under Apache-2.0; see ../../LICENSE. This crate depends on the Apache-2.0
+playground-core crate, never the other way round: playground-core must not depend on this crate.
+
+This crate is the server half of the MongoDB Compass Online feature. It contains no code copied from MongoDB Compass; it speaks
+the MongoDB wire protocol to the browser client in web/compass-island/ (SSPL-1.0, which tracks MongoDB Compass,
+(c) MongoDB, Inc., https://github.com/mongodb-js/compass).

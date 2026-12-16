@@ -49,6 +49,17 @@ sys.exit(1 if found else 0)
   fail=1
 fi
 
+# 3. Compass Online code is SSPL-1.0 and must stay in its own directories (scripts/check-compass-isolation.sh).
+if printf '%s\n' "$staged" | grep -qE '(^|/)(compass|compass-island)(/|$)|Compass\.svelte$|(^|/)(Cargo\.toml|main\.rs|guard\.rs)$'; then
+  if ! scripts/check-compass-isolation.sh >&2; then
+    fail=2
+  fi
+fi
+
+if [ "$fail" -eq 2 ]; then
+  echo "pre-commit: commit blocked by the Compass licence check above (SSPL code must stay in crates/compass and web/compass-island)." >&2
+  exit 1
+fi
 if [ "$fail" -ne 0 ]; then
   echo "pre-commit: commit blocked. Remove the secret (and rotate it if it was ever pushed), or use --no-verify for a false alarm." >&2
   exit 1

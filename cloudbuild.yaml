@@ -2,6 +2,14 @@
 # Order: gate on lint and tests first, then build, push and deploy the
 # exact commit SHA (never :latest, which Cloud Run does not re-pull without a new revision).
 steps:
+  # 0. Licences: the SSPL-1.0 code for MongoDB Compass Online (crates/compass, web/compass-island) must stay apart from the
+  #    Apache-2.0 rest of the repository. Fast, so it runs first and blocks the image build.
+  - id: licence-check
+    name: 'debian:bookworm-slim'
+    entrypoint: bash
+    waitFor: ['-']
+    args: ['scripts/check-compass-isolation.sh']
+
   # 1. Rust: format, lint, unit tests. The desktop app (src-tauri) needs GTK/WebKit system libraries, so it is
   #    excluded here; it is built locally. Integration tests need MONGODB_URI and skip themselves here.
   - id: rust-checks
@@ -51,7 +59,7 @@ steps:
     name: 'gcr.io/cloud-builders/docker'
     entrypoint: bash
     args: ['-c', 'docker pull ${_IMAGE}:latest || true']
-    waitFor: ['rust-checks', 'web-checks']
+    waitFor: ['rust-checks', 'web-checks', 'licence-check']
 
   - id: build
     name: 'gcr.io/cloud-builders/docker'
@@ -62,6 +70,9 @@ steps:
       - Dockerfile.api
       - --cache-from
       - ${_IMAGE}:latest
+      # "1" also builds the MongoDB Compass Online bundle into the image (SSPL-1.0; see web/compass-island/). Off by default.
+      - --build-arg
+      - BUILD_COMPASS=${_BUILD_COMPASS}
       - -t
       - ${_IMAGE}:${SHORT_SHA}
       - -t
@@ -90,6 +101,7 @@ substitutions:
   _REGION: us-central1
   _IMAGE: us-central1-docker.pkg.dev/playground-515215/playground/api
   _SERVICE: playground-api
+  _BUILD_COMPASS: '0'
 
 # Two Rust compiles (tests, then the image) on a cold cache take well over the 10 minute default.
 timeout: 3600s

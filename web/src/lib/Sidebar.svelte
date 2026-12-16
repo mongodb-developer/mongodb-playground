@@ -1,12 +1,13 @@
 <script lang="ts">
   import { route, isPlayground } from './ui.svelte';
-  import { registerUrl } from './site.svelte';
+  import { registerUrl, site } from './site.svelte';
 
   const active = (path: string) => (path === '/' ? isPlayground(route.path) : route.path === path);
 
   // Small inline icons (24x24 stroke paths) so the nav needs no icon font.
   const icons = {
     play: 'M8 5v14l11-7z',
+    compass: 'M12 21a9 9 0 100-18 9 9 0 000 18zM15.5 8.5l-2 5-5 2 2-5z',
     start: 'M13 2L4 14h7l-1 8 9-12h-7z',
     api: 'M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12',
     mcp: 'M12 3v4M12 17v4M3 12h4M17 12h4M6.5 6.5l2.8 2.8M14.7 14.7l2.8 2.8M17.5 6.5l-2.8 2.8M9.3 14.7l-2.8 2.8',
@@ -25,6 +26,9 @@
 <nav aria-label="Site">
   <ul>
     <li><a href="/" class:on={active('/')} aria-current={active('/') ? 'page' : undefined}>{@render icon(icons.play)}Playground</a></li>
+    {#if site.limits?.features.compass}
+      <li><a href="/compass" class:on={active('/compass')} aria-current={active('/compass') ? 'page' : undefined}>{@render icon(icons.compass)}Compass Online <span class="wipbadge">LIMITED</span></a></li>
+    {/if}
   </ul>
 
   <h2>Docs</h2>
@@ -85,6 +89,16 @@
   svg {
     flex: none;
     color: var(--accent);
+  }
+  .wipbadge {
+    margin-left: auto;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 0.05rem 0.35rem;
+    border-radius: 4px;
+    border: 1px solid currentColor;
+    color: var(--muted);
   }
   .ext {
     margin-left: auto;

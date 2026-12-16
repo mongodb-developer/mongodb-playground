@@ -28,16 +28,22 @@ const QUICKSTART: &str = include_str!("pages/quickstart.md");
 const API: &str = include_str!("pages/api.md");
 const MCP: &str = include_str!("pages/mcp.md");
 const ABOUT: &str = include_str!("pages/about.md");
+const COMPASS: &str = include_str!("pages/compass.md");
 
 /// The site's pages: (path, template). The "run it yourself" page has no template; it is generated.
-const PAGES: [(&str, &str); 6] = [
+/// `/compass` is behind `FEATURE_COMPASS`: `negotiate` ignores it unless the flag is on.
+const PAGES: [(&str, &str); 7] = [
     ("/", INDEX),
     ("/docs/quickstart", QUICKSTART),
     ("/docs/api", API),
     ("/docs/mcp", MCP),
     ("/docs/run-it-yourself", ""),
     ("/about", ABOUT),
+    ("/compass", COMPASS),
 ];
+
+/// The page that only exists while the `FEATURE_COMPASS` flag is on.
+const COMPASS_PAGE: &str = "/compass";
 
 const DEFAULT_SIGNAL: &str = "ai-train=yes, search=yes, ai-input=yes";
 
@@ -47,10 +53,18 @@ pub struct PageCtx {
     vars: Vec<(&'static str, String)>,
     signal: String,
     guide: Value,
+    /// `FEATURE_COMPASS`: whether the limited MongoDB Compass Online page exists.
+    compass: bool,
 }
 
 impl PageCtx {
-    pub fn new(origin: &str, l: &Limits, cluster: &str, signal: Option<String>) -> Arc<Self> {
+    pub fn new(
+        origin: &str,
+        l: &Limits,
+        cluster: &str,
+        signal: Option<String>,
+        compass: bool,
+    ) -> Arc<Self> {
         let origin = origin.trim_end_matches('/').to_string();
         let vars = vec![
             ("origin", origin.clone()),
@@ -77,6 +91,7 @@ impl PageCtx {
             origin,
             vars,
             signal: signal.unwrap_or_else(|| DEFAULT_SIGNAL.to_string()),
+            compass,
         })
     }
 
@@ -374,6 +389,10 @@ pub async fn negotiate(State(ctx): State<Arc<PageCtx>>, req: Request, next: Next
     let Some((page, explicit)) = resolve(req.uri().path()) else {
         return next.run(req).await;
     };
+    // A flagged-off page does not exist: no Markdown twin, no prerendered HTML, just the app (which says not found).
+    if page == COMPASS_PAGE && !ctx.compass {
+        return next.run(req).await;
+    }
     let accept = req
         .headers()
         .get(header::ACCEPT)
@@ -412,6 +431,10 @@ pub async fn negotiate(State(ctx): State<Arc<PageCtx>>, req: Request, next: Next
             }
             return res;
         }
+    }
+    // The MongoDB Compass Online page is not prerendered (it is noindex); the app shell is served as is.
+    if page == COMPASS_PAGE {
+        return next.run(req).await;
     }
     // HTML: the representation depends on Accept, and the Markdown twin is advertised.
     let mut res = next.run(req).await;
@@ -453,10 +476,16 @@ mod tests {
     use tower::ServiceExt;
 
     fn ctx() -> Arc<PageCtx> {
-        PageCtx::new("https://playground.test/", &Limits::default(), "M10", None)
+        PageCtx::new(
+            "https://playground.test/",
+            &Limits::default(),
+            "M10",
+            None,
+            false,
+        )
     }
 
-    fn app() -> Router {
+    fn app_with(compass: bool) -> Router {
         Router::new()
             .fallback(get(|| async {
                 (
@@ -464,15 +493,32 @@ mod tests {
                     "<html>app shell</html>",
                 )
             }))
-            .layer(axum::middleware::from_fn_with_state(ctx(), negotiate))
+            .layer(axum::middleware::from_fn_with_state(
+                PageCtx::new(
+                    "https://playground.test/",
+                    &Limits::default(),
+                    "M10",
+                    None,
+                    compass,
+                ),
+                negotiate,
+            ))
     }
 
     async fn call(path: &str, accept: Option<&str>) -> (axum::http::response::Parts, String) {
+        call_with(false, path, accept).await
+    }
+
+    async fn call_with(
+        compass: bool,
+        path: &str,
+        accept: Option<&str>,
+    ) -> (axum::http::response::Parts, String) {
         let mut req = HttpRequest::builder().uri(path);
         if let Some(a) = accept {
             req = req.header(header::ACCEPT, a);
         }
-        let res = app()
+        let res = app_with(compass)
             .oneshot(req.body(Body::empty()).unwrap())
             .await
             .unwrap();
@@ -687,5 +733,34 @@ mod tests {
         // not a page: untouched
         let (p, _) = call("/p/abc", Some("text/markdown")).await;
         assert_eq!(p.headers[header::CONTENT_TYPE], "text/html");
+    }
+
+    #[tokio::test]
+    async fn the_compass_page_exists_only_while_the_flag_is_on() {
+        // off: no Markdown twin, no prerendering, the request goes straight to the app
+        for (path, accept) in [
+            ("/compass", Some("text/markdown")),
+            ("/compass.md", None),
+            ("/compass", None),
+        ] {
+            let (p, body) = call_with(false, path, accept).await;
+            assert_eq!(p.headers[header::CONTENT_TYPE], "text/html", "{path}");
+            assert_eq!(body, "<html>app shell</html>", "{path}");
+            assert!(!p.headers.contains_key(header::LINK), "{path}");
+        }
+        // on: Markdown for agents, the limited version stated, no connection string
+        let (p, body) = call_with(true, "/compass.md", None).await;
+        assert_eq!(
+            p.headers[header::CONTENT_TYPE],
+            "text/markdown; charset=utf-8"
+        );
+        assert!(body.contains("# MongoDB Compass Online") && body.contains("Limited version"));
+        assert!(!body.contains("mongodb://") && !body.contains("mongodb+srv://"));
+        // the link to the free desktop app carries the UTM parameters
+        assert!(body.contains("https://www.mongodb.com/try/download/compass?utm_campaign=devrel"));
+        // on, but HTML is still the plain app shell (the page is noindex, so it is not prerendered)
+        let (p, body) = call_with(true, "/compass", None).await;
+        assert_eq!(p.headers[header::CONTENT_TYPE], "text/html");
+        assert_eq!(body, "<html>app shell</html>");
     }
 }

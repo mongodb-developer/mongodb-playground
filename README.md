@@ -126,6 +126,12 @@ single-operation form (`mode`/`collection`/`query`) still works; see `/llms.txt`
   (unguessable), a 2-year TTL refreshed on view, and a 4 MB limit.
 - **Sample data:** `"datasource": {"sample": "sample_mflix"}` queries an Atlas sample database read-only (cap 1000
   documents). Load it with `atlas clusters sampleData load <cluster>`; use a read-only user via `MONGODB_SAMPLE_URI`.
+- **MongoDB Compass Online usage stats** (when `FEATURE_COMPASS` is on): counts only, in the same events collection and under
+  the same privacy rules (no queries, no documents, no addresses). The proxy records `compass_session_start`, `compass_session_resume` (a page refresh picked its session up again),
+  `compass_session` (when it ends: `durMs`, `cmds` = real commands, `errCode` = why it ended: `idle`, `limit`, `reset` or `expired` (nobody came back after a refresh or a closed tab),
+  `detail` = refusals by kind: `search`, `limit`, `forbidden`, `unsupported`, `database`, `invalid`) and `compass_busy`
+  (no free session slot); the page reports `compass_view` (`mode` `full` or `check`), `compass_reset`, `compass_download` and
+  `compass_notes` through `POST /api/v1/events`. Example: `db.events.aggregate([{$match: {type: "compass_session"}}, {$group: {_id: "$errCode", n: {$sum: 1}, avgMs: {$avg: "$durMs"}, cmds: {$sum: "$cmds"}}}])`.
 - **Prebuilt example datasets:** `api seed-examples` (with `MONGODB_ADMIN_URI`, a user that can write and create search
   indexes) builds `sample_playground`: `movies` with an Atlas Search index and `items` with a Vector Search index, so the
   two "prebuilt" examples answer instantly instead of waiting for an index build. They are read through the sample-data
@@ -144,7 +150,7 @@ single-operation form (`mode`/`collection`/`query`) still works; see `/llms.txt`
   browsers that pass Cloudflare Turnstile, and Cloudflare rate limits and Cloud Armor in front.
 - **Config (env):** `MONGODB_URI`, `MONGODB_SAMPLE_URI`, `MONGODB_SHARES_URI`, `STATS_MONGODB_URI`, `SHARES_DB`,
   `STATS_DB`, `STATS_SALT`, `STATS_DISABLED`, `PUBLIC_URL` (builds the links in the Markdown pages and `llms.txt`),
-  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `WEB_DIR`, `APP_ENV`,
+  `CLUSTER_TIER` (shown on the About page), `CONTENT_SIGNAL`, `FEATURE_SAMPLE_DATA`, `FEATURE_COMPASS` (the limited MongoDB Compass Online, off by default; the Terraform variable is `feature_compass`), `MONGODB_COMPASS_URI` (optional database user of its own for it), `COMPASS_IDLE_SECS`, `COMPASS_MAX_SESSION_SECS` and `COMPASS_GRACE_SECS` (shorten its session clocks, for tests only: defaults 300, 1800 and 120), `WEB_DIR`, `APP_ENV`,
   `INTERNAL_TOKEN` (enables `POST /internal/jobs/sweep`, `/internal/jobs/rollup` and `DELETE /internal/shares/<id>`), `SHARES_MAX_TOTAL`, `SHARES_PER_CLIENT_PER_DAY`, `MONGODB_ADMIN_URI` (only for `api seed-examples`), `PORT`, `LOG_JSON`,
   `RATE_BASIC_BURST`, `RATE_BASIC_PER_SEC`, `RATE_VERIFIED_BURST`, `RATE_VERIFIED_PER_SEC`, `TURNSTILE_SITE_KEY`,
   `TURNSTILE_SECRET`, `SESSION_SECRET`.
@@ -215,6 +221,15 @@ Security notes for contributors:
   anything that looks like a credential.
 - Atlas is reachable only through the private endpoint; the load balancer accepts only Cloudflare traffic (requests without our secret
   `X-Origin-Key` header get `403`; the Cloudflare IP-range stage is still to come, see [docs/todo.md](docs/todo.md)); the app rejects `$where`, `$function`, `$out`, `$merge` and cross-database references.
+
+## Licensing
+
+MongoDB Playground is Apache-2.0 (`LICENSE`), **except the limited MongoDB Compass Online feature, which is SSPL-1.0**
+(behind `FEATURE_COMPASS`, off by default). All of that feature's code lives in two directories, each with its own
+`LICENSE` and `NOTICE`: `crates/compass` (the filtering WebSocket proxy) and `web/compass-island` (the page, loaded as a
+separate lazy chunk). `scripts/check-compass-isolation.sh` keeps SSPL code inside them and Apache code out of them; Cloud Build
+and the pre-commit hook run it. Compass itself is © MongoDB, Inc. and not included yet. See `THIRD_PARTY_LICENSES.md` and
+`docs/adr/0001-compass-licensing.md`.
 
 ## Not verified yet
 

@@ -37,6 +37,13 @@ use tracing_subscriber::EnvFilter;
 pub(crate) struct Features {
     /// Query Atlas's sample datasets read-only (`FEATURE_SAMPLE_DATA=1`).
     pub sample_data: bool,
+    /// Show the limited MongoDB Compass Online page and serve its WebSocket proxy (`FEATURE_COMPASS=1`).
+    pub compass: bool,
+}
+
+/// Whether an environment value switches a feature on.
+fn flag_on(v: Option<String>) -> bool {
+    v.is_some_and(|v| matches!(v.as_str(), "1" | "true" | "on" | "yes"))
 }
 
 impl AppState {
@@ -192,8 +199,8 @@ async fn main() {
         stats_client,
         public_url: env("PUBLIC_URL").unwrap_or_else(|| format!("http://localhost:{port}")),
         features: Features {
-            sample_data: env("FEATURE_SAMPLE_DATA")
-                .is_some_and(|v| matches!(v.as_str(), "1" | "true" | "on" | "yes")),
+            sample_data: flag_on(env("FEATURE_SAMPLE_DATA")),
+            compass: flag_on(env("FEATURE_COMPASS")),
         },
         guard: guard::Guard {
             limiter: guard::RateLimiter::new(guard::RateConfig::from_env(env)),
@@ -219,6 +226,42 @@ async fn main() {
             }
         }
     });
+
+    // MongoDB Compass Online (a limited version): the filtering WebSocket proxy exists only while FEATURE_COMPASS is on. It uses
+    // its own database user when MONGODB_COMPASS_URI is set; the URI is never sent to a client.
+    let compass = if state.features.compass {
+        let client = match env("MONGODB_COMPASS_URI") {
+            Some(u) => make_client(&u).await.expect("invalid MONGODB_COMPASS_URI"),
+            None => state.runner.client().clone(),
+        };
+        // Usage stats for sessions use the same request context (client kind, rotating session id, salted address hash,
+        // country) as every other event: counts and metadata only.
+        let for_events = state.clone();
+        Some(playground_compass::Compass::new(
+            client,
+            state.runner.limits().clone(),
+            state.stats.clone(),
+            std::sync::Arc::new(move |headers| ctx(&for_events, headers, false).event("")),
+            // Session clocks: the defaults (5 minutes idle, 30 minutes in all, a 2 minute wait for a refreshed page). They
+            // can be shortened with env vars so expiry is testable in seconds; nothing in production sets them.
+            {
+                let d = playground_compass::Timers::default();
+                let secs = |name: &str, default: std::time::Duration| {
+                    env(name)
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .filter(|s| *s >= 1)
+                        .map_or(default, std::time::Duration::from_secs)
+                };
+                playground_compass::Timers {
+                    idle: secs("COMPASS_IDLE_SECS", d.idle),
+                    max: secs("COMPASS_MAX_SESSION_SECS", d.max),
+                    grace: secs("COMPASS_GRACE_SECS", d.grace),
+                }
+            },
+        ))
+    } else {
+        None
+    };
 
     // Everything the API offers lives under /api/v1. Breaking changes get /api/v2 alongside.
     let v1 = Router::new()
@@ -247,6 +290,11 @@ async fn main() {
             ))
         });
 
+    let v1 = match compass {
+        Some(c) => v1.merge(playground_compass::router::<Shared>(c)),
+        None => v1,
+    };
+
     let app = Router::new()
         .route("/healthz", get(|| async { "ok" }))
         .route("/readyz", get(readyz))
@@ -274,7 +322,10 @@ async fn main() {
             ServeDir::new(&web_dir).fallback(ServeFile::new(format!("{web_dir}/index.html")));
         app.fallback_service(
             tower::ServiceBuilder::new()
-                .layer(axum::middleware::from_fn(static_cache))
+                .layer(axum::middleware::from_fn_with_state(
+                    state.features.compass,
+                    static_cache,
+                ))
                 .service(files),
         )
     } else {
@@ -293,6 +344,7 @@ async fn main() {
         state.runner.limits(),
         &std::env::var("CLUSTER_TIER").unwrap_or_else(|_| "M10".into()),
         env("CONTENT_SIGNAL"),
+        state.features.compass,
     );
     let app = app
         .layer(axum::middleware::from_fn_with_state(
@@ -696,6 +748,18 @@ fn cached(cache_control: &'static str, body: impl IntoResponse) -> Response {
 fn static_cache_control(path: &str) -> &'static str {
     if path.starts_with("/assets/") {
         "public, max-age=31536000, immutable"
+    } else if let Some(file) = path.strip_prefix("/compass-web/") {
+        // Compass's build content-hashes its chunks (`name.<20 hex>.mjs`); the entry point (`compass-web.mjs`) and the
+        // React files keep their names, so they must be revalidated or a deploy could pair a stale entry with new chunks.
+        let hashed = file
+            .rsplit('.')
+            .nth(1)
+            .is_some_and(|h| h.len() == 20 && h.chars().all(|c| c.is_ascii_hexdigit()));
+        if hashed {
+            "public, max-age=31536000, immutable"
+        } else {
+            "no-cache"
+        }
     } else if path.ends_with(".html") || !path.rsplit('/').next().unwrap_or("").contains('.') {
         "no-cache"
     } else {
@@ -739,7 +803,7 @@ async fn security_headers(
 /// The Content-Security-Policy for HTML pages, without any inline-script allowance (see `csp_for`).
 const CSP: &str = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; \
-frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; \
+worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; \
 form-action 'self'; object-src 'none'";
 
 /// The policy for this build of the web app: `CSP`, plus the hash of each inline `<script>` in `index.html` (the
@@ -795,8 +859,9 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// Paths the web app renders as pages (keep in step with `routes` in web/src/lib/ui.svelte.ts): the home page, the
-/// docs, About, shared playgrounds (`/p/<id>`) and the HTML file itself. Anything else is "page not found".
-fn is_spa_route(path: &str) -> bool {
+/// docs, About, shared playgrounds (`/p/<id>`) and the HTML file itself, plus `/compass` while MongoDB Compass Online is
+/// switched on (`FEATURE_COMPASS`). Anything else is "page not found".
+fn is_spa_route(path: &str, compass: bool) -> bool {
     const PAGES: [&str; 6] = [
         "/",
         "/docs/quickstart",
@@ -806,13 +871,18 @@ fn is_spa_route(path: &str) -> bool {
         "/about",
     ];
     PAGES.contains(&path)
+        || (compass && path == "/compass")
         || path == "/index.html"
         || path
             .strip_prefix("/p/")
             .is_some_and(playground_core::is_valid_id)
 }
 
-async fn static_cache(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+async fn static_cache(
+    State(compass): State<bool>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
     let path = req.uri().path().to_string();
     let mut res = next.run(req).await;
     // Unknown paths fall back to the app's HTML so it can say "Page not found". Say it in the status too (404, not 200):
@@ -822,7 +892,7 @@ async fn static_cache(req: axum::extract::Request, next: axum::middleware::Next)
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("text/html"));
-    if res.status() == StatusCode::OK && is_html && !is_spa_route(&path) {
+    if res.status() == StatusCode::OK && is_html && !is_spa_route(&path, compass) {
         *res.status_mut() = StatusCode::NOT_FOUND;
     }
     if res.status().is_success() && !res.headers().contains_key(header::CACHE_CONTROL) {
@@ -896,7 +966,7 @@ pub(crate) async fn limits_json(state: &AppState) -> Value {
         "searchWallClockMs": l.search_wall_clock_ms,
         "maxConcurrentSearchRuns": l.max_concurrent_search_runs,
         "sampleSupported": sample,
-        "features": { "sampleData": state.features.sample_data },
+        "features": { "sampleData": state.features.sample_data, "compass": state.features.compass },
         "deployment": { "cluster": std::env::var("CLUSTER_TIER").unwrap_or_else(|_| "M10".into()) },
         "sampleMaxResults": l.sample_max_results,
         "maxShareBytes": l.max_share_bytes,
@@ -1122,7 +1192,7 @@ mod cache_tests {
             "/p/8f14e45f-ceea-467f-a8d4-5c1f0b7e2a11",
             "/index.html",
         ] {
-            assert!(is_spa_route(ok), "{ok}");
+            assert!(is_spa_route(ok, false), "{ok}");
         }
         for bad in [
             "/no/such/page",
@@ -1134,8 +1204,16 @@ mod cache_tests {
             "/p/a b",
             "/p/../etc/passwd",
         ] {
-            assert!(!is_spa_route(bad), "{bad}");
+            assert!(!is_spa_route(bad, false), "{bad}");
         }
+    }
+
+    #[test]
+    fn compass_is_a_page_only_while_the_flag_is_on() {
+        assert!(is_spa_route("/compass", true));
+        assert!(!is_spa_route("/compass", false));
+        assert!(!is_spa_route("/compass/", true));
+        assert!(!is_spa_route("/compass/x", true));
     }
 
     #[test]
@@ -1176,6 +1254,9 @@ mod cache_tests {
         assert!(CSP.contains("script-src 'self' https://challenges.cloudflare.com"));
         assert!(CSP.contains("frame-ancestors 'none'") && CSP.contains("object-src 'none'"));
         assert!(!CSP.contains("unsafe-eval") && !CSP.contains("script-src 'unsafe-inline'"));
+        // MongoDB Compass Online (behind a flag) runs MongoDB's query parser in a worker started from a blob: URL; workers are
+        // the only thing this loosens, and scripts still must come from this origin
+        assert!(CSP.contains("worker-src 'self' blob:"));
     }
 
     #[test]
@@ -1195,9 +1276,41 @@ mod cache_tests {
         ] {
             assert_eq!(static_cache_control(p), "no-cache", "{p}");
         }
+        // the Compass bundle: hashed chunks never change, the entry and React are revalidated
+        assert_eq!(
+            static_cache_control("/compass-web/152.301652cfa19f2d29ee98.mjs"),
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(
+            static_cache_control("/compass-web/index-0b9a48a6.cf4addc9dbd4103d22ee.mjs"),
+            "public, max-age=31536000, immutable"
+        );
+        for p in [
+            "/compass-web/compass-web.mjs",
+            "/compass-web/react.production.min.js",
+            "/compass-web/NOTICE",
+        ] {
+            assert_eq!(static_cache_control(p), "no-cache", "{p}");
+        }
         // other static files: an hour
         for p in ["/favicon.svg", "/robots.txt", "/sitemap.xml"] {
             assert_eq!(static_cache_control(p), "public, max-age=3600", "{p}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod flag_tests {
+    use super::flag_on;
+
+    #[test]
+    fn flags_are_off_unless_explicitly_on() {
+        assert!(!flag_on(None));
+        assert!(!flag_on(Some(String::new())));
+        assert!(!flag_on(Some("0".into())));
+        assert!(!flag_on(Some("off".into())));
+        for v in ["1", "true", "on", "yes"] {
+            assert!(flag_on(Some(v.into())), "{v}");
         }
     }
 }

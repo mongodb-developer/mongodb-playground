@@ -507,15 +507,21 @@ impl Runner {
             let Some(name) = d.as_document().and_then(|d| d.get_str("name").ok()) else {
                 continue;
             };
-            // Names are `pg_<unix seconds in hex>_<random>`.
+            // Names are `pg_<unix seconds in hex>_<random>`. Long sessions (MongoDB Compass Online, up to 30 minutes) use
+            // `pgc_<unix seconds in hex>_<random>` and are only stale after an hour, so a live session is never swept.
+            let (prefix, grace) = if name.starts_with("pgc_") {
+                ("pgc_", older_than.max(LONG_SESSION_GRACE))
+            } else {
+                ("pg_", older_than)
+            };
             let Some(created) = name
-                .strip_prefix("pg_")
+                .strip_prefix(prefix)
                 .and_then(|rest| rest.split('_').next())
                 .and_then(|hex| u64::from_str_radix(hex, 16).ok())
             else {
                 continue;
             };
-            if now.saturating_sub(created) >= older_than.as_secs() {
+            if now.saturating_sub(created) >= grace.as_secs() {
                 self.client
                     .database(name)
                     .run_command(doc! { "dropDatabase": 1 })
@@ -547,6 +553,9 @@ fn now_secs() -> u64 {
         .map(|d| d.as_secs())
         .unwrap_or(0)
 }
+
+/// A `pgc_` database (a long session) is swept only after this long.
+const LONG_SESSION_GRACE: Duration = Duration::from_secs(3600);
 
 /// `<prefix>_<unix seconds hex>_<random>`; the timestamp lets the sweep job find stale ones.
 fn new_db_name(prefix: &str) -> String {

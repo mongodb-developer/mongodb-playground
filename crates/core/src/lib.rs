@@ -33,7 +33,9 @@ pub use runner::{
 pub use share::{is_valid_id, Loaded, SharedPlayground, Shares, Usage, SHARE_TTL_SECS};
 pub use shell::{prepare_script, Op, PreparedScript, Statement, MAX_STATEMENTS};
 pub use stats::Stats;
-pub use validate::{prepare, prepare_ok_summary, Prepared, Query};
+pub use validate::{
+    check_bson, check_collection_name, prepare, prepare_ok_summary, Prepared, Query,
+};
 
 /// Ready-to-run example requests (each is a valid body for `POST /api/v1/run`).
 pub fn examples() -> serde_json::Value {

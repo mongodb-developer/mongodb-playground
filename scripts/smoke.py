@@ -8,6 +8,8 @@ explain, compressed requests and responses, and the MCP endpoint. Exits non-zero
 """
 import gzip
 import json
+import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -412,6 +414,63 @@ s, _, _ = call("POST", "/api/v1/mcp", {"jsonrpc": "2.0", "method": "notification
 check("mcp notification -> 202", s == 202, s)
 s, _, _ = call("GET", "/api/v1/mcp")
 check("mcp GET -> 405", s == 405, s)
+
+# ---- the database connection string never reaches a client -------------------------------------------------
+# Every public response, and the built web app, must hold no connection string with credentials, and not the server's own
+# configured connection string (MONGODB_URI, when the harness exports it). Placeholders in docs (username:password) are fine.
+CONN = re.compile(r"mongodb(?:\+srv)?://([^/\s:@\"'<>*$%{}\\`]+):([^@\s\"'<>*$%{}\\`]+)@")
+PLACEHOLDER_PASSWORDS = {"password", "pass", "secret", "changeme", "example", "yourpassword", "<password>"}
+
+
+def credentialed(text):
+    return [
+        m.group(0)[:48]
+        for m in CONN.finditer(text)
+        if m.group(2).lower() not in PLACEHOLDER_PASSWORDS and not re.fullmatch(r"x+", m.group(2).lower())
+    ]
+
+
+def fetch_text(path, headers=None):
+    req = urllib.request.Request(BASE + path, headers=headers or {})
+    try:
+        resp = urllib.request.urlopen(req, timeout=30)
+    except urllib.error.HTTPError as e:
+        resp = e
+    raw = resp.read()
+    if resp.headers.get("Content-Encoding") == "gzip":
+        raw = gzip.decompress(raw)
+    return resp.status, raw.decode(errors="replace")
+
+
+PUBLIC = [
+    "/", "/about", "/api/v1/limits", "/api/v1/openapi.json", "/openapi.json", "/llms.txt", "/api/v1/guide",
+    "/api/v1/examples", "/.well-known/mcp.json", "/index.md", "/about.md", "/docs/api.md", "/docs/mcp.md",
+    "/docs/quickstart.md", "/docs/run-it-yourself.md", "/compass.md", "/api/v1/compass/ws", "/api/v1/samples",
+]
+server_uri = os.environ.get("MONGODB_URI", "")
+leaks = []
+for path in PUBLIC:
+    status, text = fetch_text(path)
+    for hit in credentialed(text):
+        leaks.append((path, "credentials", hit))
+    if server_uri and server_uri in text:
+        leaks.append((path, "the server's own connection string", server_uri))
+check(f"no connection string with credentials in {len(PUBLIC)} public responses", not leaks, leaks)
+
+dist = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "dist")
+files = 0
+file_leaks = []
+for root, _, names in os.walk(dist):
+    for name in names:
+        with open(os.path.join(root, name), encoding="utf-8", errors="ignore") as f:
+            text = f.read()
+        files += 1
+        file_leaks += [(name, hit) for hit in credentialed(text)]
+        if server_uri and server_uri in text:
+            file_leaks.append((name, "the server's own connection string"))
+if files:
+    check(f"no connection string with credentials in the {files} built web files", not file_leaks, file_leaks)
+
 
 # --- document and payload size limits ---------------------------------------------------
 MB = 1024 * 1024

@@ -645,19 +645,40 @@ async fn sweep_drops_only_stale_playground_databases() {
             .await
             .unwrap();
     }
+    // a long session (`pgc_`, MongoDB Compass Online) is only stale after an hour: 25 minutes old is kept, 2 hours is swept
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let long_live = format!("pgc_{:x}_live0000test", now - 25 * 60);
+    let long_old = format!("pgc_{:x}_old00000test", now - 2 * 3600);
+    for name in [long_live.as_str(), long_old.as_str()] {
+        client
+            .database(name)
+            .run_command(doc! {"create": "c"})
+            .await
+            .unwrap();
+    }
     let dropped = r
         .sweep_stale(std::time::Duration::from_secs(600))
         .await
         .unwrap();
     assert!(dropped.contains(&stale.to_string()), "{dropped:?}");
     assert!(!dropped.contains(&fresh), "{dropped:?}");
+    assert!(
+        dropped.contains(&long_old) && !dropped.contains(&long_live),
+        "{dropped:?}"
+    );
     let names = client.list_database_names().await.unwrap();
     assert!(names.contains(&fresh) && !names.contains(&stale.to_string()));
-    client
-        .database(&fresh)
-        .run_command(doc! {"dropDatabase": 1})
-        .await
-        .unwrap();
+    assert!(names.contains(&long_live) && !names.contains(&long_old));
+    for name in [fresh.as_str(), long_live.as_str()] {
+        client
+            .database(name)
+            .run_command(doc! {"dropDatabase": 1})
+            .await
+            .unwrap();
+    }
 }
 
 // ----- shell-style scripts ---------------------------------------------------------------------

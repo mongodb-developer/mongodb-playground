@@ -1,0 +1,19 @@
+[package]
+name = "playground-compass"
+description = "Filtering MongoDB wire-protocol proxy behind MongoDB Compass Online (a limited version, feature flag FEATURE_COMPASS)"
+version.workspace = true
+edition.workspace = true
+# Not the workspace licence: everything for the Compass feature is SSPL-1.0 (see LICENSE, NOTICE and
+# docs/adr/0001-compass-licensing.md). The rest of the repository stays Apache-2.0.
+license = "SSPL-1.0"
+repository.workspace = true
+publish = false
+
+[dependencies]
+playground-core = { path = "../core" }
+axum = { workspace = true, features = ["ws"] }
+mongodb.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+serde_json.workspace = true

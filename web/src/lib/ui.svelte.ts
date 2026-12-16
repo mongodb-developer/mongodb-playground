@@ -61,7 +61,7 @@ export function watchScreen(): () => void {
 
 export const route = $state({ path: typeof location === 'undefined' ? '/' : location.pathname });
 
-const PAGES = ['/', '/docs/quickstart', '/docs/api', '/docs/mcp', '/docs/run-it-yourself', '/about'];
+const PAGES = ['/', '/docs/quickstart', '/docs/api', '/docs/mcp', '/docs/run-it-yourself', '/about', '/compass'];
 
 export const isPlayground = (p: string) => p === '/' || /^\/p\/[0-9A-Za-z-]+$/.test(p);
 export const isKnownPath = (p: string) => PAGES.includes(p) || isPlayground(p);

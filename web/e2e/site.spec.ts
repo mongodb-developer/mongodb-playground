@@ -98,7 +98,7 @@ test('unknown pages say so', async ({ page }) => {
 
 test('About links to the GitHub repository', async ({ page }) => {
   await page.goto('/about');
-  const link = page.getByRole('link', { name: /github\.com\/desteves\/mongodb-playground/ });
+  const link = page.getByRole('link', { name: /github\.com\/mongodb-developer\/mongodb-playground/ });
   await expect(link).toHaveAttribute('href', 'https://github.com/mongodb-developer/mongodb-playground/tree/main');
 });
 
@@ -119,6 +119,79 @@ test('"Which one should I use?" links jump to their option, and links read as wo
   const texts = await page.locator('.page a').allTextContents();
   expect(texts.filter((t) => /^\s*(https?:\/\/|www\.)/.test(t))).toEqual([]);
   await expect(page.locator('#atlas-free a', { hasText: 'Register for Atlas' })).toBeVisible();
+});
+
+test('MongoDB Compass Online page follows the FEATURE_COMPASS flag and says it is a limited version', async ({ page, request }) => {
+  const limits = await (await request.get('/api/v1/limits')).json();
+  const on = limits.features?.compass === true;
+  const nav = page.getByRole('navigation', { name: 'Site' });
+  await page.goto('/');
+  if (!on) {
+    await expect(nav.getByRole('link', { name: /Compass/ })).toHaveCount(0);
+    const res = await page.goto('/compass');
+    expect(res?.status()).toBe(404); // not a page of the site while the flag is off
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    // the proxy endpoint does not exist either
+    expect((await request.get('/api/v1/compass/ws')).status()).toBe(404);
+    return;
+  }
+  // a real page while the flag is on (the server's list of known pages includes it), also on a direct load or a refresh
+  expect((await request.get('/compass')).status()).toBe(200);
+  await nav.getByRole('link', { name: /Compass/ }).click();
+  await expect(page).toHaveURL(/\/compass$/);
+  await expect(page).toHaveTitle(/MongoDB Compass Online/);
+  await expect(page.getByRole('heading', { name: 'MongoDB Compass Online' })).toBeVisible();
+  await expect(page.getByTestId('compass-limited')).toContainText('Limited version');
+  await expect(page.getByText('licensed under the SSPL v1')).toBeVisible();
+  // the free desktop app, with the UTM parameters
+  const download = await page.getByTestId('compass-download').getAttribute('href');
+  expect(download).toContain('mongodb.com/try/download/compass');
+  expect(new URL(download!).searchParams.get('utm_campaign')).toBe('devrel');
+  expect(new URL(download!).searchParams.get('utm_content')).toBe('mongodb-playground');
+  // the page really talks to the proxy: handshake, ping, a collection listing, and a refused command
+  const proxy = page.getByTestId('compass-proxy');
+  await expect(proxy).toContainText('Proxy check: connected', { timeout: 15000 });
+  await expect(proxy).toContainText('sandbox database has 0 collections');
+  await expect(proxy).toContainText('dropDatabase');
+  // without an upgrade request the endpoint is there but is not a plain page
+  expect([400, 426]).toContain((await request.get('/api/v1/compass/ws')).status());
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+});
+
+test('the connection string never appears in the limits response', async ({ request }) => {
+  const body = await (await request.get('/api/v1/limits')).text();
+  expect(body).not.toMatch(/mongodb(\+srv)?:\/\//);
+});
+
+test('the Compass interface loads and connects through the proxy (when the bundle is built in)', async ({ page, request }) => {
+  const limits = await (await request.get('/api/v1/limits')).json();
+  test.skip(limits.features?.compass !== true, 'FEATURE_COMPASS is off');
+  const head = await request.head('/compass-web/compass-web.mjs');
+  test.skip(!(head.headers()['content-type'] ?? '').includes('javascript'), 'the Compass bundle is not built into this server');
+  await page.goto('/compass');
+  const ui = page.getByTestId('compass-ui');
+  await expect(ui.getByText('Playground sandbox').first()).toBeVisible({ timeout: 30000 });
+  // the sandbox clock is shown: 30 minutes, 5 without a command
+  await expect(page.getByTestId('compass-timer')).toContainText(/Ends in (29|30):/, { timeout: 30000 });
+  // only the one saved connection exists, and none can be added
+  await expect(ui.getByText('Add new connection')).toHaveCount(0);
+  // Compass connects by itself (there is only one saved connection): the proxy lists its one database
+  await ui.getByTestId('playground-sandbox.playground').click({ timeout: 30000 });
+  // create a collection, and only the tabs the proxy can serve are there
+  await ui.getByRole('button', { name: 'Create collection' }).last().click();
+  await page.getByRole('dialog').getByRole('textbox').first().fill('people');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create Collection' }).click();
+  await expect(ui.getByText('This collection has no data')).toBeVisible({ timeout: 30000 });
+  for (const tab of ['Documents', 'Aggregations', 'Indexes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toBeVisible();
+  for (const tab of ['Schema', 'Validation', 'Global Writes']) await expect(ui.getByRole('tab', { name: new RegExp(tab) })).toHaveCount(0);
+  // a page refresh keeps the sandbox: Compass reconnects by itself and reopens the collection you were in
+  await page.reload();
+  await expect(ui.getByText('people', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  await expect(ui.getByText('This collection has no data')).toBeVisible({ timeout: 30000 });
+  // Reset sandbox: the page reloads and starts again on a fresh, empty database
+  page.once('dialog', (d) => d.accept());
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('compass-reset').click()]);
+  await expect(page.getByTestId('compass-ui').getByText('Playground sandbox').first()).toBeVisible({ timeout: 30000 });
 });
 
 test('the first paint is in the HTML: styles and the theme script are inline, and the policy allows exactly that script', async ({ page, request }) => {

@@ -13,6 +13,10 @@ variable "internal_token" {
   type      = string
   sensitive = true
 }
+variable "create_compass_user" {
+  type    = bool
+  default = false
+}
 variable "enable_turnstile" {
   type    = bool
   default = false
@@ -34,12 +38,16 @@ variable "stats_salt" {
 locals {
   # secret id -> value. An Atlas URI is empty until the PSC connection is ready; "pending" keeps
   # the secret (and so the Cloud Run revision) valid, and the next apply replaces it.
-  names = {
-    "mongodb-uri"        = "runner"
-    "mongodb-sample-uri" = "sample"
-    "mongodb-shares-uri" = "shares"
-    "mongodb-stats-uri"  = "stats"
-  }
+  names = merge(
+    {
+      "mongodb-uri"        = "runner"
+      "mongodb-sample-uri" = "sample"
+      "mongodb-shares-uri" = "shares"
+      "mongodb-stats-uri"  = "stats"
+    },
+    # MongoDB Compass Online's own database user (see modules/atlas)
+    var.create_compass_user ? { "mongodb-compass-uri" = "compass" } : {},
+  )
 }
 
 resource "google_secret_manager_secret" "uri" {
@@ -140,5 +148,6 @@ output "secret_ids" {
       SESSION_SECRET     = google_secret_manager_secret.session.secret_id
     },
     var.enable_turnstile ? { TURNSTILE_SECRET = google_secret_manager_secret.turnstile[0].secret_id } : {},
+    var.create_compass_user ? { MONGODB_COMPASS_URI = google_secret_manager_secret.uri["mongodb-compass-uri"].secret_id } : {},
   )
 }

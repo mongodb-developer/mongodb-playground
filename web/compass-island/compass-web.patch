@@ -1,0 +1,118 @@
+diff --git a/packages/compass-web/sandbox/sandbox-multiplex-link.ts b/packages/compass-web/sandbox/sandbox-multiplex-link.ts
+index 43e25a7..95af808 100644
+--- a/packages/compass-web/sandbox/sandbox-multiplex-link.ts
++++ b/packages/compass-web/sandbox/sandbox-multiplex-link.ts
+@@ -14,5 +14,5 @@ Object.defineProperty(globalThis, kSandboxMultiplexLink, {
+ });
+ 
+ if (Object.hasOwn(globalThis, '__compassWebEnableSandboxMultiplexWsOverride')) {
+-  setWebSocketUrlOverride('ws://localhost:1337');
++  setWebSocketUrlOverride(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/compass/ws`);
+ }
+diff --git a/packages/compass-web/sandbox/sandbox-preferences.ts b/packages/compass-web/sandbox/sandbox-preferences.ts
+index 59e7093..3654944 100644
+--- a/packages/compass-web/sandbox/sandbox-preferences.ts
++++ b/packages/compass-web/sandbox/sandbox-preferences.ts
+@@ -29,15 +29,19 @@ if (Object.hasOwn(globalThis, '__compassWebEnableSandboxPreferencesOverride')) {
+     {
+       ...DEFAULT_COMPASS_WEB_PREFERENCES,
+       enablePerformanceAdvisorBanner: false,
+-      enableAtlasSearchIndexes: true,
+-      maximumNumberOfActiveConnections: undefined,
+-      enableCreatingNewConnections: true,
++      // MongoDB Playground: one fixed connection to the sandbox proxy, no Atlas search indexes (the proxy refuses
++      // them), no AI features (they need an Atlas sign-in).
++      enableAtlasSearchIndexes: false,
++      maximumNumberOfActiveConnections: 1,
++      enableCreatingNewConnections: false,
+       enableGlobalWrites: false,
+       enableRollingIndexes: false,
+-      enableGenAIFeaturesAtlasOrg: true,
+-      enableGenAIFeaturesAtlasProject: true,
++      enableGenAIFeatures: false,
++      enableAIAssistant: false,
++      enableGenAIFeaturesAtlasOrg: false,
++      enableGenAIFeaturesAtlasProject: false,
+       enableGenAISampleDocumentPassing: false,
+-      enableGenAIToolCallingAtlasProject: true,
++      enableGenAIToolCallingAtlasProject: false,
+       enableAtlasConnectionErrorDebuggerTool: false,
+       enableAtlasSignIn: false,
+       optInGenAIFeatures: false,
+diff --git a/packages/compass-web/src/cross-origin-worker.mts b/packages/compass-web/src/cross-origin-worker.mts
+index f6adf45..68aa65a 100644
+--- a/packages/compass-web/src/cross-origin-worker.mts
++++ b/packages/compass-web/src/cross-origin-worker.mts
+@@ -13,15 +13,8 @@ import Worker from 'web-worker';
+  */
+ export class CrossOriginWorker extends Worker {
+   constructor(url: URL, options?: WorkerOptions) {
+-    // Not bare `URL`: webpack-config-compass provides whatwg-url as `URL`,
+-    // which has no createObjectURL
+-    const { URL: NativeURL } = globalThis;
+-    const shim = NativeURL.createObjectURL(
+-      new Blob([`import ${JSON.stringify(url.href)};`], {
+-        type: 'text/javascript',
+-      })
+-    );
+-    super(shim, { ...options, type: 'module' });
+-    NativeURL.revokeObjectURL(shim);
++    // MongoDB Playground serves the bundle from the page's own origin, so the blob: shim above is not needed (and
++    // would need a looser Content Security Policy): start the worker straight from its script.
++    super(url.href, { ...options, type: 'module' });
+   }
+ }
+diff --git a/packages/compass-web/src/entrypoint.tsx b/packages/compass-web/src/entrypoint.tsx
+index 9d595a7..70363f8 100644
+--- a/packages/compass-web/src/entrypoint.tsx
++++ b/packages/compass-web/src/entrypoint.tsx
+@@ -39,10 +39,7 @@ import {
+   CompassAggregationsPlugin,
+   CreateViewPlugin,
+ } from '@mongodb-js/compass-aggregations';
+-import { CompassSchemaPlugin } from '@mongodb-js/compass-schema';
+ import { CompassIndexesPlugin } from '@mongodb-js/compass-indexes';
+-import { CompassSchemaValidationPlugin } from '@mongodb-js/compass-schema-validation';
+-import { CompassGlobalWritesPlugin } from '@mongodb-js/compass-global-writes';
+ import { CompassGenerativeAIPlugin } from '@mongodb-js/compass-generative-ai';
+ import { CompassSettingsPlugin } from '@mongodb-js/compass-settings';
+ import ExplainPlanCollectionTabModal from '@mongodb-js/compass-explain-plan';
+@@ -335,12 +332,11 @@ function CompassWorkspace({
+       <CollectionTabsProvider
+         queryBar={CompassQueryBarPlugin}
+         tabs={[
++          // MongoDB Playground: documents, aggregations, indexes and explain only. Schema analysis, schema validation
++          // (collMod) and global writes need commands the sandbox proxy refuses.
+           CompassDocumentsPlugin,
+           CompassAggregationsPlugin,
+-          CompassSchemaPlugin,
+           CompassIndexesPlugin,
+-          CompassSchemaValidationPlugin,
+-          CompassGlobalWritesPlugin,
+         ]}
+         modals={[
+           ExplainPlanCollectionTabModal,
+diff --git a/packages/compass-web/src/utilities.mts b/packages/compass-web/src/utilities.mts
+index 790d725..bb0bbbb 100644
+--- a/packages/compass-web/src/utilities.mts
++++ b/packages/compass-web/src/utilities.mts
+@@ -8,16 +8,9 @@ import type { CompassWebLogger } from './logger-and-telemetry.tsx';
+ import { getLink } from './multiplex-link.ts';
+ import { serveLink } from './remote-link.ts';
+ 
+-const UTILITIES: Map<string, () => CrossOriginWorker> = new Map([
+-  [
+-    'ai-assistant',
+-    () =>
+-      new CrossOriginWorker(
+-        new URL('@mongodb-js/compass-utilities/ai-assistant', import.meta.url),
+-        { name: 'ai-assistant' }
+-      ),
+-  ],
+-]);
++// MongoDB Playground: no utility workers. The only one is the Atlas AI assistant, which is switched off here and would
++// need blob: workers (a looser Content Security Policy) to start.
++const UTILITIES: Map<string, () => CrossOriginWorker> = new Map();
+ 
+ export function startUtilities(
+   target: Window,
