@@ -98,7 +98,7 @@ test('unknown pages say so', async ({ page }) => {
 
 test('About links to the GitHub repository', async ({ page }) => {
   await page.goto('/about');
-  const link = page.getByRole('link', { name: /github\.com\/desteves\/mongodb-playground/ });
+  const link = page.getByRole('link', { name: /github\.com\/mongodb-developer\/mongodb-playground/ });
   await expect(link).toHaveAttribute('href', 'https://github.com/mongodb-developer/mongodb-playground/tree/main');
 });
 
