@@ -74,6 +74,10 @@ impl PageCtx {
                 "maxPayloadMb",
                 (l.max_payload_bytes / (1024 * 1024)).to_string(),
             ),
+            (
+                "maxDocumentMb",
+                (l.max_document_bytes / (1024 * 1024)).to_string(),
+            ),
             ("maxTimeSeconds", (l.max_time_ms / 1000).to_string()),
             ("maxIndexes", l.max_indexes_per_collection.to_string()),
             (
@@ -165,7 +169,7 @@ impl PageCtx {
                         "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (web browser)",
                         "description": description, "isAccessibleForFree": true,
                         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-                        "sameAs": ["https://github.com/desteves/mongodb-playground"],
+                        "sameAs": ["https://github.com/mongodb-developer/mongodb-playground"],
                         "featureList": [
                             "mongosh-style shell with several statements per run",
                             "Documents, indexes, Atlas Search and Vector Search indexes in one data panel",

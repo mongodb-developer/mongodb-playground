@@ -5,7 +5,10 @@ mod prerender;
 
 use std::{
     net::SocketAddr,
-    sync::Arc,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -329,6 +332,12 @@ async fn main() {
         app
     };
 
+    // The policy names the hash of the inline script(s) in the built index.html.
+    let csp = Arc::new(csp_for(
+        &std::fs::read_to_string(std::path::Path::new(&web_dir).join("index.html"))
+            .unwrap_or_default(),
+    ));
+
     // Markdown for agents: every page has a Markdown twin (Accept: text/markdown, or <page>.md).
     let page_ctx = pages::PageCtx::new(
         &state.public_url,
@@ -356,7 +365,7 @@ async fn main() {
         // The SPA is served from the same origin in production (behind the load balancer);
         // permissive CORS matters for local dev and for browser-based agents.
         .layer(CorsLayer::permissive())
-        .layer(axum::middleware::from_fn(security_headers))
+        .layer(axum::middleware::from_fn_with_state(csp, security_headers))
         .layer(TraceLayer::new_for_http())
         .with_state(state.clone());
 
@@ -459,9 +468,36 @@ fn record<T>(
 
 // ----- handlers -------------------------------------------------------------------------------------
 
+/// How long a failed ping is forgiven after the last successful one. A replica-set election
+/// leaves the cluster without a primary for a few seconds; that should not page anyone. A longer
+/// outage still fails once the window has passed.
+const READYZ_GRACE_SECS: u64 = 30;
+
+/// Unix seconds of the last successful `/readyz` ping (0 = never).
+static READYZ_LAST_OK: AtomicU64 = AtomicU64::new(0);
+
+fn unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
 async fn readyz(State(s): State<Shared>) -> Result<&'static str, ApiError> {
-    s.runner.ping().await?;
-    Ok("ok")
+    match s.runner.ping().await {
+        Ok(()) => {
+            READYZ_LAST_OK.store(unix_secs(), Ordering::Relaxed);
+            Ok("ok")
+        }
+        Err(e) => {
+            let last = READYZ_LAST_OK.load(Ordering::Relaxed);
+            if last != 0 && unix_secs().saturating_sub(last) < READYZ_GRACE_SECS {
+                tracing::warn!(error = %e, "readyz ping failed; within grace window");
+                Ok("ok")
+            } else {
+                Err(e.into())
+            }
+        }
+    }
 }
 
 async fn run(
@@ -547,7 +583,7 @@ async fn load_share(
     let mut body = serde_json::to_value(&loaded.playground).unwrap_or(Value::Null);
     body["id"] = json!(id);
     body["createdAt"] = json!(loaded.created_at_ms);
-    // A share's content never changes for its id (a random UUID), but shares expire 90 days after their last
+    // A share's content never changes for its id (a random UUID), but shares expire 2 years after their last
     // view at the origin, so browsers and the edge keep one for at most a day (see the Cloudflare cache rules).
     Ok((
         [(header::CACHE_CONTROL, "public, max-age=86400, immutable")],
@@ -733,7 +769,11 @@ fn static_cache_control(path: &str) -> &'static str {
 
 /// Headers every response carries. The Content-Security-Policy applies to HTML only; Turnstile is the
 /// one third party (script and frame from challenges.cloudflare.com). HSTS is set by Cloudflare.
-async fn security_headers(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+async fn security_headers(
+    State(csp): State<Arc<String>>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
     use axum::http::HeaderValue as V;
     let mut res = next.run(req).await;
     let is_html = res
@@ -753,15 +793,70 @@ async fn security_headers(req: axum::extract::Request, next: axum::middleware::N
     );
     if is_html {
         h.insert(header::X_FRAME_OPTIONS, V::from_static("DENY"));
-        h.insert(header::CONTENT_SECURITY_POLICY, V::from_static(CSP));
+        if let Ok(v) = V::from_str(&csp) {
+            h.insert(header::CONTENT_SECURITY_POLICY, v);
+        }
     }
     res
 }
 
+/// The Content-Security-Policy for HTML pages, without any inline-script allowance (see `csp_for`).
 const CSP: &str = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; \
 worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; \
 form-action 'self'; object-src 'none'";
+
+/// The policy for this build of the web app: `CSP`, plus the hash of each inline `<script>` in `index.html` (the
+/// theme snippet is inlined at build time so the first paint does not wait for a separate request). Only scripts
+/// that are in the file that ships can run: a script injected into a page has a different hash and is refused.
+fn csp_for(index_html: &str) -> String {
+    use sha2::Digest;
+    let mut hashes = Vec::new();
+    let mut rest = index_html;
+    while let Some(i) = rest.find("<script>") {
+        let after = &rest[i + "<script>".len()..];
+        let Some(end) = after.find("</script>") else {
+            break;
+        };
+        hashes.push(format!(
+            "'sha256-{}'",
+            base64(&sha2::Sha256::digest(&after[..end]))
+        ));
+        rest = &after[end..];
+    }
+    if hashes.is_empty() {
+        return CSP.to_string();
+    }
+    CSP.replacen(
+        "script-src 'self'",
+        &format!("script-src 'self' {}", hashes.join(" ")),
+        1,
+    )
+}
+
+/// Standard base64 with padding (the form CSP hashes use); small enough not to need a crate.
+fn base64(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in bytes.chunks(3) {
+        let n = (u32::from(c[0]) << 16)
+            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*c.get(2).unwrap_or(&0));
+        out.push(A[(n >> 18) as usize & 63] as char);
+        out.push(A[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 {
+            A[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if c.len() > 2 {
+            A[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
 
 /// Paths the web app renders as pages (keep in step with `routes` in web/src/lib/ui.svelte.ts): the home page, the
 /// docs, About, shared playgrounds (`/p/<id>`) and the HTML file itself, plus `/compass` while MongoDB Compass Online is
@@ -858,6 +953,7 @@ pub(crate) async fn limits_json(state: &AppState) -> Value {
         "maxCollections": l.max_collections,
         "maxDocsPerCollection": l.max_docs_per_collection,
         "maxPayloadBytes": l.max_payload_bytes,
+        "maxDocumentBytes": l.max_document_bytes,
         "maxTimeMs": l.max_time_ms,
         // There is no cap on the number of results (sample-data reads are capped, see below).
         "maxResults": null,
@@ -1008,6 +1104,14 @@ where
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
         match Json::<T>::from_request(req, state).await {
             Ok(Json(value)) => Ok(Self(value)),
+            // A body over the size cap (checked after decompression) gets the same wording as the
+            // payload check in the core, not axum's "length limit exceeded".
+            Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+                let limit = Limits::default().max_payload_bytes;
+                Err(ApiError(PlaygroundError::Invalid(format!(
+                    "payload is over {limit} bytes (uncompressed), the limit is {limit}"
+                ))))
+            }
             Err(rejection) => Err(ApiError(PlaygroundError::Invalid(rejection.body_text()))),
         }
     }
@@ -1035,6 +1139,11 @@ impl IntoResponse for ApiError {
                 StatusCode::SERVICE_UNAVAILABLE
             }
         };
+        if status == StatusCode::UNPROCESSABLE_ENTITY {
+            // Cloud Run's request log has no body, so record why a 422 happened.
+            let message: String = self.0.to_string().chars().take(300).collect();
+            tracing::info!(code = self.0.code(), %message, "request rejected (422)");
+        }
         (status, Json(json!({ "error": error_json(&self.0) }))).into_response()
     }
 }
@@ -1070,7 +1179,8 @@ async fn shutdown_signal() {
 
 #[cfg(test)]
 mod cache_tests {
-    use super::{is_spa_route, static_cache_control, CSP};
+    use super::{base64, csp_for, is_spa_route, static_cache_control, CSP};
+    use sha2::Digest;
 
     #[test]
     fn only_the_apps_own_pages_are_200() {
@@ -1104,6 +1214,39 @@ mod cache_tests {
         assert!(!is_spa_route("/compass", false));
         assert!(!is_spa_route("/compass/", true));
         assert!(!is_spa_route("/compass/x", true));
+    }
+
+    #[test]
+    fn base64_matches_the_known_vectors() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        // the SHA-256 of "abc", as a CSP hash
+        assert_eq!(
+            base64(&sha2::Sha256::digest("abc")),
+            "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+        );
+    }
+
+    #[test]
+    fn the_csp_carries_the_hash_of_each_inline_script_and_nothing_else_inline() {
+        let html = "<head><script>abc</script><script type=\"application/ld+json\">{}</script><script src=\"/x.js\"></script></head>";
+        let csp = csp_for(html);
+        assert!(csp.contains("script-src 'self' 'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=' https://challenges.cloudflare.com"), "{csp}");
+        assert_eq!(
+            csp.matches("sha256-").count(),
+            1,
+            "only attribute-less inline scripts are allowed by hash"
+        );
+        assert!(
+            !csp.contains("'unsafe-inline'; img")
+                || csp.contains("style-src 'self' 'unsafe-inline'")
+        );
+        assert!(!csp.contains("script-src 'unsafe-inline'") && !csp.contains("unsafe-eval"));
+        // no inline script: the policy is the plain one
+        assert_eq!(csp_for("<script src=\"/x.js\"></script>"), CSP);
+        assert_eq!(csp_for(""), CSP);
     }
 
     #[test]

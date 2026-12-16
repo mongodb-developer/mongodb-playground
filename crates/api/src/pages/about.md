@@ -22,12 +22,22 @@ the same cluster, each with its own database user.
 
 ## Limits
 
-{{maxCollections}} collections and {{maxDocs}} documents each, {{maxPayloadMb}} MB payload, {{maxTimeSeconds}} s per
+{{maxCollections}} collections and {{maxDocs}} documents each, {{maxDocumentMb}} MB per document, {{maxPayloadMb}} MB payload, {{maxTimeSeconds}} s per
 statement, {{maxIndexes}} indexes plus 1 Atlas Search and 1 Vector Search index per collection, no cap on the number of results.
 
 ## What is blocked
 
 Server-side JavaScript (`$where`, `$function`), `$out` and `$merge`, admin stages, and references to other databases.
+
+## Playground-specific limitations
+
+These are limits of this playground, not of MongoDB. Atlas supports them, so to try them out [get your own free Atlas cluster](https://www.mongodb.com/cloud/atlas/register).
+
+- **No auto-embedding.** The playground never generates embeddings: put vectors in your documents and pass a
+  `queryVector` to `$vectorSearch`. Index definitions with auto-embedding (text fields embedded by Atlas) are not accepted.
+- **No bulk operations.** There is no `bulkWrite()` or ordered/unordered bulk builder; use `insertMany`, `updateMany`
+  and `deleteMany`, or several statements.
+- **No transactions.** No sessions, `startSession()` or `withTransaction()`: each statement is its own operation.
 
 ## How it is built
 
@@ -38,7 +48,7 @@ Server-side JavaScript (`$where`, `$function`), `$out` and `$merge`, admin stage
 
 ## Open source
 
-Code, Terraform and docs: https://github.com/desteves/mongodb-playground/tree/main. Issues and pull requests are
+Code, Terraform and docs: https://github.com/mongodb-developer/mongodb-playground/tree/main. Issues and pull requests are
 welcome, from people and from agents.
 
 ## Use your own cluster

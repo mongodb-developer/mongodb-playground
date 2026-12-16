@@ -73,6 +73,7 @@ collection, queried as `db.collection`), `db = { name: [...] }` for several coll
 | Collections per run | 8 |
 | Documents per collection | 256 |
 | Statements per run | 25 |
+| Document (BSON) | 16 MB |
 | Payload (uncompressed) | 32 MB |
 | Time per statement (`maxTimeMS`) | 10 s |
 | Indexes per collection | 3 (up to 4 key fields each) |
@@ -117,7 +118,7 @@ rejects `datasource` with a clear error. Templates never depend on it.
 ## Share links
 
 `POST /api/v1/share` stores the validated playground and returns a random UUID link (`/p/<uuid>`), so links
-cannot be guessed. They expire 90 days after their last view and are limited to 4 MB. A content hash is stored
+cannot be guessed. They expire 2 years after their last view and are limited to 4 MB. A content hash is stored
 alongside for analytics. The share store uses a different database and user from the run databases, and the UI
 warns people not to share sensitive data.
 

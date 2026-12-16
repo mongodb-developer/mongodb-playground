@@ -23,7 +23,7 @@
     <div class="card">
       <h3>What is stored</h3>
       <ul>
-        <li>Share links: the playground you chose to share, public, for 90 days after the last view.</li>
+        <li>Share links: the playground you chose to share, public, for 2 years after the last view.</li>
         <li>Usage counts: what kind of action, how long it took, whether it worked. Never your queries or documents, never raw IP addresses.</li>
       </ul>
     </div>
@@ -32,7 +32,7 @@
       {#if site.limits}
         <ul>
           <li>{site.limits.maxCollections} collections, {site.limits.maxDocsPerCollection} documents each</li>
-          <li>{Math.round(site.limits.maxPayloadBytes / 1048576)} MB payload, {site.limits.maxTimeMs / 1000} s per statement</li>
+          <li>{Math.round(site.limits.maxDocumentBytes / 1048576)} MB per document, {Math.round(site.limits.maxPayloadBytes / 1048576)} MB payload, {site.limits.maxTimeMs / 1000} s per statement</li>
           <li>{site.limits.maxIndexesPerCollection} indexes, 1 Atlas Search and 1 Vector Search index per collection</li>
           <li>No cap on the number of results</li>
         </ul>
@@ -43,6 +43,15 @@
     <div class="card">
       <h3>What is blocked</h3>
       <p>Server-side JavaScript (<code>$where</code>, <code>$function</code>), <code>$out</code> and <code>$merge</code>, admin stages, and references to other databases.</p>
+    </div>
+    <div class="card">
+      <h3>Playground-specific limitations</h3>
+      <p>These are limits of this playground, not of MongoDB. To try them out, <a href={registerUrl()} target="_blank" rel="noopener">get your own free Atlas cluster</a>.</p>
+      <ul>
+        <li>No auto-embedding: put vectors in your documents and pass a <code>queryVector</code>.</li>
+        <li>No bulk operations (<code>bulkWrite</code>): use <code>insertMany</code>, <code>updateMany</code>, <code>deleteMany</code>.</li>
+        <li>No transactions or sessions: each statement is its own operation.</li>
+      </ul>
     </div>
   </div>
 
@@ -57,7 +66,7 @@
   <h2>Open source</h2>
   <p>
     The code, the Terraform and the docs are on GitHub:
-    <a href="https://github.com/desteves/mongodb-playground/tree/main" target="_blank" rel="noopener">github.com/desteves/mongodb-playground</a>.
+    <a href="https://github.com/mongodb-developer/mongodb-playground/tree/main" target="_blank" rel="noopener">github.com/mongodb-developer/mongodb-playground</a>.
     Issues and pull requests are welcome, from people and from agents.
   </p>
 

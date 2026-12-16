@@ -2,7 +2,7 @@
 //!
 //! The playground is stored as an opaque JSON string, exactly as sent (relaxed JSON text with
 //! comments and `/regex/` literals included), so `$`-prefixed query keys never become BSON field
-//! names. Identical content always gets the identical id. Shares expire 90 days after their last
+//! names. Identical content always gets the identical id. Shares expire 2 years after their last
 //! view (a TTL index on `lastViewedAt`, refreshed on view at most once a day).
 
 use mongodb::{
@@ -17,13 +17,14 @@ use crate::{
     error::PlaygroundError,
     limits::Limits,
     request::{Mode, RunBody, Verbosity},
+    runner::with_majority,
     shell::prepare_script,
     validate::prepare,
 };
 
 type Result<T> = std::result::Result<T, PlaygroundError>;
 
-pub const SHARE_TTL_SECS: i64 = 90 * 24 * 60 * 60;
+pub const SHARE_TTL_SECS: i64 = 730 * 24 * 60 * 60;
 const REFRESH_AFTER_MS: i64 = 24 * 60 * 60 * 1000;
 const BASE62: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
@@ -185,10 +186,10 @@ impl Shares {
         let r = self
             .client
             .database(&self.db)
-            .run_command(doc! {
+            .run_command(with_majority(doc! {
                 "delete": "shares",
                 "deletes": [ { "q": { "_id": id }, "limit": 1 } ],
-            })
+            }))
             .await?;
         Ok(r.get_i32("n").unwrap_or(0) > 0)
     }
@@ -216,19 +217,27 @@ impl Shares {
         self.save(p, limits).await
     }
 
-    /// TTL index so unviewed shares expire. Safe to call on every start.
+    /// TTL index so unviewed shares expire. Safe to call on every start; if the index exists with an older
+    /// lifetime (shares used to expire after 90 days), `collMod` brings it to the current one.
     pub async fn ensure_indexes(&self) -> Result<()> {
-        self.client
-            .database(&self.db)
-            .run_command(doc! {
+        let db = self.client.database(&self.db);
+        let created = db
+            .run_command(with_majority(doc! {
                 "createIndexes": "shares",
                 "indexes": [ {
                     "key": { "lastViewedAt": 1 },
                     "name": "ttl_lastViewedAt",
                     "expireAfterSeconds": SHARE_TTL_SECS,
                 } ],
-            })
+            }))
+            .await;
+        if created.is_err() {
+            db.run_command(with_majority(doc! {
+                "collMod": "shares",
+                "index": { "name": "ttl_lastViewedAt", "expireAfterSeconds": SHARE_TTL_SECS },
+            }))
             .await?;
+        }
         Ok(())
     }
 
@@ -244,13 +253,13 @@ impl Shares {
             )));
         }
         // Every share is its own link: a random UUID, so a link cannot be guessed from the content
-        // and sharing twice gives two independent links (each with its own 90-day clock).
+        // and sharing twice gives two independent links (each with its own 2-year clock).
         let id = uuid::Uuid::new_v4().to_string();
         let now = DateTime::now();
         let res = self
             .client
             .database(&self.db)
-            .run_command(doc! {
+            .run_command(with_majority(doc! {
                 "insert": "shares",
                 "documents": [ {
                     "_id": &id,
@@ -260,7 +269,7 @@ impl Shares {
                     "lastViewedAt": now,
                     "v": 2,
                 } ],
-            })
+            }))
             .await?;
         if let Ok(errs) = res.get_array("writeErrors") {
             if !errs.is_empty() {
@@ -273,16 +282,19 @@ impl Shares {
     }
 
     pub async fn load(&self, id: &str) -> Result<Loaded> {
-        let not_found =
-            || PlaygroundError::NotFound(format!("no shared playground with id `{id}`"));
+        let not_found = || {
+            PlaygroundError::NotFound(format!(
+                "this share link has expired or never existed (id `{id}`). Share links last 2 years after their last view; open the playground and press Share to make a new one"
+            ))
+        };
         if !is_valid_id(id) {
             return Err(not_found());
         }
         let db = self.client.database(&self.db);
         let res = db
-            .run_command(
+            .run_command(with_majority(
                 doc! { "find": "shares", "filter": { "_id": id }, "limit": 1, "singleBatch": true },
-            )
+            ))
             .await?;
         let found = res
             .get_document("cursor")
@@ -313,10 +325,10 @@ impl Shares {
             .unwrap_or(0);
         if DateTime::now().timestamp_millis() - last > REFRESH_AFTER_MS {
             let _ = db
-                .run_command(doc! {
+                .run_command(with_majority(doc! {
                     "update": "shares",
                     "updates": [ { "q": { "_id": id }, "u": { "$set": { "lastViewedAt": DateTime::now() } } } ],
-                })
+                }))
                 .await;
         }
         Ok(Loaded {

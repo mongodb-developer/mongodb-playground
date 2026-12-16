@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-export MONGODB_URI="${MONGODB_URI:-mongodb://localhost:6310/?directConnection=true}"
+export MONGODB_URI="${MONGODB_URI:-mongodb://localhost:6310/?directConnection=true&serverSelectionTimeoutMS=5000}"
 export PORT="${PORT:-8081}"
 export STATS_DISABLED="${STATS_DISABLED:-1}"
 # Local runs show the work-in-progress Compass Online page; it is off by default everywhere else.

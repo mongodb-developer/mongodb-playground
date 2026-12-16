@@ -21,7 +21,7 @@ describe('withUtm', () => {
 
   it('leaves every other link alone', () => {
     for (const u of [
-      'https://github.com/desteves/mongodb-playground',
+      'https://github.com/mongodb-developer/mongodb-playground',
       'https://notmongodb.com/',
       'https://mongodb.com.evil.example/',
       'mongodb+srv://cluster0.abcde.mongodb.net/',

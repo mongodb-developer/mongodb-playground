@@ -214,7 +214,15 @@
           appliedDefault = true;
           sendEvent('page_view', { shareId: m[1] });
         })
-        .catch((e) => (notice = e instanceof ApiError ? e.message : 'Could not load that shared playground.'));
+        .catch(
+          (e) =>
+            (notice =
+              e instanceof ApiError && e.code === 'not_found'
+                ? 'This share link has expired or never existed. Share links last 2 years after their last view. You can start from an example or press Share to make a new link.'
+                : e instanceof ApiError
+                  ? e.message
+                  : 'Could not load that shared playground.'),
+        );
     }
     const closeMenus = () => {
       exportOpen = false;
@@ -585,10 +593,10 @@
         {#if source === 'sample'}
           <p class="note">Statements run against <code>{sampleDb}</code>: find, aggregate, countDocuments and distinct only.</p>
           {#if sampleText}
-            <div class="editor-wrap" data-testid="sample-data"><Editor value={sampleText} dark={isDark()} readonly /></div>
+            <div class="editor-wrap" data-testid="sample-data"><Editor label="Prebuilt dataset (read-only)" value={sampleText} dark={isDark()} readonly /></div>
           {/if}
         {:else}
-          <div class="editor-wrap"><Editor bind:this={dataEd} bind:value={config} dark={isDark()} onrun={runDefault} onformat={() => format('data')} /></div>
+          <div class="editor-wrap"><Editor bind:this={dataEd} label="Data: documents and indexes" bind:value={config} dark={isDark()} onrun={runDefault} onformat={() => format('data')} /></div>
         {/if}
       {/if}
     </section>
@@ -634,7 +642,7 @@
             {/if}
           </div>
         </header>
-        <div class="editor-wrap"><Editor bind:this={shellEd} bind:value={script} dark={isDark()} onrun={runDefault} onformat={() => format('shell')} onselection={(t, line) => ((selection = t), (selectionLine = line))} /></div>
+        <div class="editor-wrap"><Editor bind:this={shellEd} label="Shell: mongosh commands" bind:value={script} dark={isDark()} onrun={runDefault} onformat={() => format('shell')} onselection={(t, line) => ((selection = t), (selectionLine = line))} /></div>
       {/if}
     </section>
 
@@ -664,7 +672,7 @@
         {#if busy}<div class="bar" role="progressbar" aria-label="Running your statements"></div>{/if}
         {#if error}<pre class="error" role="alert">{error}</pre>{/if}
         {#if clipped}<p class="desc">The result is {Math.round(results.length / 1000).toLocaleString()} KB, so only the first 200 KB is shown. Copy and Export include all of it.</p>{/if}
-        <div class="editor-wrap" class:dim={busy}><Editor value={shown} dark={isDark()} readonly /></div>
+        <div class="editor-wrap" class:dim={busy}><Editor label="Results" value={shown} dark={isDark()} readonly /></div>
       {/if}
     </section>
   </div>
@@ -676,7 +684,7 @@
 <dialog bind:this={shareDialog} class="dialog" aria-labelledby="share-title" onclick={(e) => e.target === shareDialog && shareDialog.close()}>
   <div class="dialog-body">
     <h2 id="share-title">Your share link</h2>
-    <p class="muted">Anyone with this link can open your data and statements. It works for 90 days after its last view. Don't share secrets or personal data.</p>
+    <p class="muted">Anyone with this link can open your data and statements. It works for 2 years after its last view. Don't share secrets or personal data.</p>
     <input class="url" readonly value={shareUrl} aria-label="Share link" onfocus={(e) => e.currentTarget.select()} />
     <div class="dialog-actions">
       <button class="primary" onclick={() => copy(shareUrl, 'Link copied')}>Copy link</button>

@@ -161,7 +161,7 @@ resource "cloudflare_ruleset" "verified_bots" {
 #   - hashed build output and static files: yes (names change on deploy, or the TTL is short);
 #   - Markdown twins (/about.md, ...): yes, one URL means one representation;
 #   - discovery documents and /api/v1/limits: yes, following the origin's short Cache-Control;
-#   - shared playgrounds: yes, but at most a day (they expire 90 days after their last origin view);
+#   - shared playgrounds: yes, but at most a day (they expire 2 years after their last origin view);
 #   - HTML pages: NEVER. The same URL answers HTML or Markdown depending on the Accept header, and a cache
 #     key that ignores Accept would hand the wrong one to the next visitor (header cache keys need Enterprise);
 #   - everything that does work (POSTs, /mcp, health, jobs): never.

@@ -11,7 +11,9 @@ PORT=6310          # MongoDB
 # A free port, so a dev server already on 8081 (scripts/dev.sh, the preview pane) cannot be mistaken for this run.
 API_PORT=${API_PORT:-$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')}
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-export MONGODB_URI="mongodb://localhost:${PORT}/?directConnection=true"
+# 5 s server selection (the app default is 15 s, to ride out Atlas elections): on a local deployment a search index
+# build re-selects the server several times, so 15 s would make every search test take about 60 s and time out.
+export MONGODB_URI="mongodb://localhost:${PORT}/?directConnection=true&serverSelectionTimeoutMS=5000"
 
 API_PID=""
 cleanup() {
@@ -21,7 +23,19 @@ cleanup() {
 trap cleanup EXIT
 
 atlas local delete "$NAME" --force >/dev/null 2>&1 || true
-atlas local setup "$NAME" --port "$PORT" --force
+atlas local setup "$NAME" --port "$PORT" --force || true
+# `atlas local setup` can print "not healthy" and still exit 0; without a server every database test fails with
+# "Unavailable" and the search tests skip themselves and look like passes. Stop here instead.
+for _ in $(seq 1 30); do
+  (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null && break
+  sleep 1
+done
+(exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null || {
+  echo "the local deployment '${NAME}' is not reachable on :${PORT}. Check Docker (docker ps -a), delete it with" >&2
+  echo "  atlas local delete ${NAME} --force" >&2
+  echo "and run this again." >&2
+  exit 1
+}
 
 echo "== cargo test =="
 cargo test --workspace --exclude playground-desktop

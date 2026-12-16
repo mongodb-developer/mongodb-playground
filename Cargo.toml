@@ -3,10 +3,10 @@ resolver = "2"
 members = ["crates/core", "crates/compass", "crates/api", "src-tauri"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/desteves/mongodb-playground"
+repository = "https://github.com/mongodb-developer/mongodb-playground"
 homepage = "https://mongoplayground.com"
 keywords = ["mongodb", "mongosh", "playground", "mcp", "atlas"]
 categories = ["database", "web-programming"]

@@ -219,7 +219,7 @@ mod guide_tests {
         );
         // other hosts are untouched, including look-alikes and the connection-string host
         for url in [
-            "https://github.com/desteves/mongodb-playground",
+            "https://github.com/mongodb-developer/mongodb-playground",
             "https://notmongodb.com/",
             "https://mongodb.com.evil.example/",
             "mongodb+srv://cluster0.abcde.mongodb.net/",

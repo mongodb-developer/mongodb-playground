@@ -1,8 +1,27 @@
 # MongoDB Playground
 
-> An online MongoDB playground for your browser and your agent. Write mongosh-style statements, run them in order against
+> An online MongoDB playground and sandbox for your browser and your agent. Write mongosh-style statements, run them in order against
 > documents you supply, and read a transcript. Each run uses a throwaway database that is deleted afterwards.
 > No account needed. Built for agents as much as people.
+
+## Docs
+
+- [Quickstart](https://mongoplayground.com/docs/quickstart.md): run a first query, add data and indexes, read a query plan
+- [REST API](https://mongoplayground.com/docs/api.md): run, explain, validate, share, export and format over HTTP
+- [MCP server](https://mongoplayground.com/docs/mcp.md): the same tools for AI agents (Streamable HTTP, stateless)
+- [Run it yourself](https://mongoplayground.com/docs/run-it-yourself.md): locally, with Docker, or on a free Atlas cluster
+- [About](https://mongoplayground.com/about.md): how it works, limits, privacy
+
+## Machine-readable
+
+- [OpenAPI 3.1](https://mongoplayground.com/api/v1/openapi.json): every endpoint and error shape
+- [MCP endpoint](https://mongoplayground.com/mcp): POST JSON-RPC; discovery card at /.well-known/mcp.json
+- [Templates and examples](https://mongoplayground.com/api/v1/examples): each one is a valid request body for POST /api/v1/run
+- [Limits and capabilities](https://mongoplayground.com/api/v1/limits): what this deployment allows right now
+
+## Optional
+
+- [Source code](https://github.com/mongodb-developer/mongodb-playground): Apache-2.0, issues and pull requests welcome
 
 ## Quick start for agents
 
@@ -113,11 +132,16 @@ POST /api/v1/format {"text": "<data panel or shell script>", "width": 80} -> {"t
 re-wraps; comments and every token stay, only whitespace and trailing commas change. Unbalanced brackets, strings or
 comments are a 422 naming the line. Nothing is run or stored.
 
+## In a browser
+
+Browsers that support WebMCP (`navigator.modelContext`) get the page's tools registered: run_query, explain_query, format_text,
+list_examples, get_limits. They call the same endpoints as above. Without a browser, use the REST API or POST /mcp.
+
 ## Share links
 
 POST /api/v1/share (same body as /run; only valid playgrounds) -> {"id": "...", "url": "/p/<id>"}.
 GET /api/v1/p/<id> returns it exactly as saved (comments and regex literals included); send it back to /run
-as-is (drop `id` and `createdAt`). Links expire after 90 days without a
+as-is (drop `id` and `createdAt`). Links expire after 2 years without a
 view; limit 4 MB. Each client address may create 30 links a day (then 429 with Retry-After). MCP: share_query, get_shared.
 
 ## Export
@@ -176,8 +200,12 @@ endpoints, which do the same work without a wire protocol.
 - Blocked anywhere in a request: $where, $function, $accumulator, $out, $merge, admin stages ($currentOp,
   $collStats, $indexStats, ...), and $lookup/$graphLookup/$unionWith naming another database.
 - No server-side JavaScript, no variables, loops or functions: the script is a list of db.<coll>.<method>() calls.
-- Limits (GET /api/v1/limits): 8 collections, 256 documents per collection (after inserts), 32 MB uncompressed
-  payload, 25 statements, 10 s query time per statement, 3 indexes + 1 search + 1 vector index per collection,
+- Playground-specific limitations (MongoDB and Atlas support these; this playground does not): auto-embedding (Atlas generating vectors from text; supply the vectors and a queryVector yourself),
+  bulk operations (bulkWrite and bulk builders; use insertMany/updateMany/deleteMany) and transactions or sessions
+  (startSession, withTransaction; each statement is its own operation). To use them, get your own free Atlas
+  cluster: https://www.mongodb.com/cloud/atlas/register?utm_campaign=devrel&utm_source=third-party-content&utm_medium=cta&utm_content=mongodb-playground&utm_term=diana.esteves
+- Limits (GET /api/v1/limits): 8 collections, 256 documents per collection (after inserts), 16 MB per document, 32 MB
+  uncompressed payload, 25 statements, 10 s query time per statement, 3 indexes + 1 search + 1 vector index per collection,
   regex patterns up to 256 characters and 20 literals per editor.
 - Compression: send `Content-Encoding: gzip` (or br, zstd) on large requests and `Accept-Encoding` to get
   compressed responses. The 32 MB limit applies after decompression.
